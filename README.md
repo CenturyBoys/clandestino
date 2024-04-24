@@ -23,7 +23,7 @@ How to install extra packages?
 ```shell
 poetry add clandestino -E postgres
 OR
-pip install 'romeways[postgres]'
+pip install 'clandestino[postgres]'
 ```
 
 ## Config

@@ -14,6 +14,8 @@ _cdtp = None
 _cdtm = None
 _cdte = None
 
+_loaded = False
+
 OPTION_STARTSWITH = "-"
 
 available_options = {
@@ -45,7 +47,6 @@ def print_sep():
 
 
 async def help_callback():
-
     clandestino_options = f"cldest [{'|'.join(available_options.keys())}] [params]"
     header = (
         """ Clandestino is a database migration tool\n"""
@@ -112,15 +113,11 @@ async def list_migrate_database():
 
 
 async def rollback_migration():
-    modules_list = [
-        (importer, migration_name, is_package)
-        for importer, migration_name, is_package in iter_modules(
-            [f"{os.getcwd()}{os.sep}migrations"]
-        )
-    ]
+    _path = f"{os.getcwd()}{os.sep}migrations"
+    sys.path.append(_path)
+    modules_list = [module for module in iter_modules([_path])]
     if modules_list:
-        last_migration = modules_list[-1]
-        importer, migration_name, is_package = last_migration
+        importer, migration_name, is_package = modules_list[-1]
         if not is_package:
             answer = input(
                 f"You relly want to roll back this migration '{migration_name}'? Y/n: "
@@ -203,7 +200,6 @@ options_callback = {
 }
 
 
-
 def load():
     global _loaded
     if not _loaded:
@@ -240,6 +236,7 @@ def load():
                     "You define to use MONGO but not install the extra package clandestino_elasticsearch"
                 )
     _loaded = True
+
 
 def main():
     load()
