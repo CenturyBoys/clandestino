@@ -1,6 +1,6 @@
 from clandestino_interfaces import AbstractMigration
 
-from extras.sqlite.clandestino_sqlite.infra import SQLiteInfra
+from clandestino_sqlite.infra import SQLiteInfra
 
 
 class Migration(AbstractMigration):
