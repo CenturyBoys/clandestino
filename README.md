@@ -12,11 +12,12 @@ This package provides a migration tool. It includes a command-line interface (CL
 
 The main package does not have any database implementation and uses only the interfaces and abstractions from the `clandestino_interfaces` package. In other words, you are free to create your own implementations. We will explain the details later.
 
-| Database Type | Install using extra | description                             | Environment parameter                       |
-|---------------|---------------------|-----------------------------------------|---------------------------------------------|
-| PostgreSQL    | postgres            | [here](extras/postgres/README.md)       | CLANDESTINO_POSTGRES_CONNECTION_STRING      |
-| Elasticsearch | elasticsearch       | [here](extras/elasticsearch/README.md)  | CLANDESTINO_ELASTICSEARCH_CONNECTION_STRING |
-| MongoDB       | mongo               | [here](extras/mongo/README.md)          | CLANDESTINO_MONGO_CONNECTION_STRING         |
+| Database Type | Install using extra | description                            | Environment parameter                       |
+|---------------|---------------------|----------------------------------------|---------------------------------------------|
+| PostgreSQL    | postgres            | [here](extras/postgres/README.md)      | CLANDESTINO_POSTGRES_CONNECTION_STRING      |
+| Elasticsearch | elasticsearch       | [here](extras/elasticsearch/README.md) | CLANDESTINO_ELASTICSEARCH_CONNECTION_STRING |
+| MongoDB       | mongo               | [here](extras/mongo/README.md)         | CLANDESTINO_MONGO_CONNECTION_STRING         |
+| SQLite        | sqlite              | [here](extras/sqlite/README.md)        | CLANDESTINO_SQLITE_DB_PATH                  |
 
 How to install extra packages?
 
@@ -30,7 +31,7 @@ pip install 'clandestino[postgres]'
 
 Clandestino has some configurations that you can set as environment variables or in a `.env` file.
 
-- `CLANDESTINO_MIGRATION_REPO` If you are using any of the extra packages, you must set them with their respective values: `POSTGRES`, `ELASTICSEARCH`, `MONGO`
+- `CLANDESTINO_MIGRATION_REPO` If you are using any of the extra packages, you must set them with their respective values: `POSTGRES`, `ELASTICSEARCH`, `MONGO`, `SQLITE`
 
 ## CLI
 
