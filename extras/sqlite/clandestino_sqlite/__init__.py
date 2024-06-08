@@ -1,9 +1,9 @@
-from .infra import PostgresInfra
-from .repository import PostgresMigrateRepository
+from .infra import SQLiteInfra
+from .repository import SQLiteMigrateRepository
 from . import ref
 
 __all__ = [
-    "PostgresInfra",
-    "PostgresMigrateRepository",
+    "SQLiteInfra",
+    "SQLiteMigrateRepository",
     "ref",
 ]
