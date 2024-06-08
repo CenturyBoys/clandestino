@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "clandestino_sqlite"
-version = "0.1.2"
+version = "0.1.3"
 description = "Clandestino SQLite implementation"
 authors = ["XimitGaia <im.ximit@gmail.com>"]
 readme = "README.md"

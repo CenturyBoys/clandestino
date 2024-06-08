@@ -133,9 +133,7 @@ async def rollback_migration():
                     f"{cdti.MigrationStatus.SKIPPED.value} - skipped",
                 )
                 print_sep()
-
-                import_str = f"migrations.{migration_name}"
-                migration_import_reference = import_module(import_str)
+                migration_import_reference = import_module(migration_name)
                 migration: cdti.AbstractMigration = (
                     migration_import_reference.Migration(
                         migration_name=migration_name,

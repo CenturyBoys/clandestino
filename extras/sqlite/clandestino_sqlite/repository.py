@@ -20,7 +20,7 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             )
         """
         async with cls.get_cursor() as cursor:
-            await cursor.execute(sql)
+            cursor.execute(sql)
 
     @classmethod
     async def control_table_exists(cls) -> bool:
@@ -30,8 +30,8 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             WHERE type='table' AND name=?
         """
         async with cls.get_cursor() as cursor:
-            await cursor.execute(sql, [control_table])
-            result = await cursor.fetchone()
+            cursor.execute(sql, [control_table])
+            result = cursor.fetchone()
         return bool(result)
 
     @classmethod
@@ -42,7 +42,7 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             VALUES (?)
         """
         async with cls.get_cursor() as cursor:
-            await cursor.execute(sql, [migration_name])
+            cursor.execute(sql, [migration_name])
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None:
@@ -51,7 +51,7 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             DELETE FROM {control_table} WHERE migration_name = ?
         """
         async with cls.get_cursor() as cursor:
-            await cursor.execute(sql, [migration_name])
+            cursor.execute(sql, [migration_name])
 
     @classmethod
     async def migration_already_executed(cls, migration_name: str) -> bool:
@@ -63,6 +63,6 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             )
         """
         async with cls.get_cursor() as cursor:
-            await cursor.execute(sql, [migration_name])
-            result = await cursor.fetchone()
+            cursor.execute(sql, [migration_name])
+            result = cursor.fetchone()
         return bool(result[0])
