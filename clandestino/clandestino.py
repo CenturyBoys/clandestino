@@ -13,6 +13,7 @@ config = AutoConfig(search_path=f"{os.getcwd()}")
 _cdtp = None
 _cdtm = None
 _cdte = None
+_cdts = None
 
 _loaded = False
 
@@ -79,6 +80,8 @@ def _load_migration_repository() -> cdti.IMigrateRepository:
         return _cdtm.repository.MongoMigrateRepository()
     elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "ELASTICSEARCH":
         return _cdte.repository.ElasticsearchMigrateRepository()
+    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
+        return _cdts.repository.SQLiteMigrateRepository()
 
 
 async def migrate_database():
@@ -168,6 +171,8 @@ def _get_ref_migration(migration_type: str = None) -> str:
         return _cdtm.ref.__file__
     elif migration_type == "ELASTICSEARCH":
         return _cdte.ref.__file__
+    elif migration_type == "SQLITE":
+        return _cdts.ref.__file__
     else:
         from .src import ref
 
@@ -233,7 +238,18 @@ def load():
         except ImportError as error:
             if config("CLANDESTINO_MIGRATION_REPO", default=False) == "ELASTICSEARCH":
                 raise Exception(
-                    "You define to use MONGO but not install the extra package clandestino_elasticsearch"
+                    "You define to use ELASTICSEARCH but not install the extra package clandestino_elasticsearch"
+                )
+
+        try:
+            import clandestino_sqlite
+
+            global _cdts
+            _cdts = clandestino_sqlite
+        except ImportError as error:
+            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
+                raise Exception(
+                    "You define to use SQLITE but not install the extra package clandestino_sqlite"
                 )
     _loaded = True
 
