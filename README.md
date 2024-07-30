@@ -6,18 +6,25 @@
 By: CenturyBoys
 ```
 
-This package provides a migration tool. It includes a command-line interface (CLI) for easy execution and a single asynchronous function that can be imported and used in your code.
+This package provides a migration tool. It includes a command-line interface (CLI) for easy execution and a single
+asynchronous function that can be imported and used in your code.
 
 ## Install
 
-The main package does not have any database implementation and uses only the interfaces and abstractions from the `clandestino_interfaces` package. In other words, you are free to create your own implementations. We will explain the details later.
+The main package does not have any database implementation and uses only the interfaces and abstractions from
+the `clandestino_interfaces` package. In other words, you are free to create your own implementations. We will explain
+the details later.
 
-| Database Type | Install using extra | description                            | Environment parameter                       |
-|---------------|---------------------|----------------------------------------|---------------------------------------------|
-| PostgreSQL    | postgres            | [here](extras/postgres/README.md)      | CLANDESTINO_POSTGRES_CONNECTION_STRING      |
-| Elasticsearch | elasticsearch       | [here](extras/elasticsearch/README.md) | CLANDESTINO_ELASTICSEARCH_CONNECTION_STRING |
-| MongoDB       | mongo               | [here](extras/mongo/README.md)         | CLANDESTINO_MONGO_CONNECTION_STRING         |
-| SQLite        | sqlite              | [here](extras/sqlite/README.md)        | CLANDESTINO_SQLITE_DB_PATH                  |
+| Database Type | Install using extra | description                            | Environment parameter                                                                                |
+|---------------|---------------------|----------------------------------------|------------------------------------------------------------------------------------------------------|
+| PostgreSQL    | postgres            | [here](extras/postgres/README.md)      | CLANDESTINO_POSTGRES_CONNECTION_STRING                                                               |
+| Elasticsearch | elasticsearch       | [here](extras/elasticsearch/README.md) | CLANDESTINO_ELASTICSEARCH_CONNECTION_STRING                                                          |
+| MongoDB       | mongo               | [here](extras/mongo/README.md)         | CLANDESTINO_MONGO_CONNECTION_STRING                                                                  |
+| SQLite        | sqlite              | [here](extras/sqlite/README.md)        | CLANDESTINO_SQLITE_DB_PATH                                                                           |
+| MinIO         | minio               | [here](extras/minio/README.md)         | CLANDESTINO_BUCKET_CONNECTION_STRING, CLANDESTINO_BUCKET_ACCESS_KEY*, CLANDESTINO_BUCKET_SECRET_KEY* |
+| Qdrant        | qdrant              | [here](extras/qdrant/README.md)        | CLANDESTINO_QDRANT_CONNECTION_STRING, CLANDESTINO_QDRANT_CONNECTION_STRING*                          |
+
+[*] Optional parameter
 
 How to install extra packages?
 
@@ -31,7 +38,8 @@ pip install 'clandestino[postgres]'
 
 Clandestino has some configurations that you can set as environment variables or in a `.env` file.
 
-- `CLANDESTINO_MIGRATION_REPO` If you are using any of the extra packages, you must set them with their respective values: `POSTGRES`, `ELASTICSEARCH`, `MONGO`, `SQLITE`
+- `CLANDESTINO_MIGRATION_REPO` If you are using any of the extra packages, you must set them with their respective
+  values: `POSTGRES`, `ELASTICSEARCH`, `MONGO`, `SQLITE`, `MINIO`, `QDRANT`
 
 ## CLI
 
@@ -52,9 +60,12 @@ $cdt -h
 
 ### [-m] Migrate database
 
-Migrate databases using the files within the `./migrations` folder. Each migration checks if it's already run. If not, the migration is applied, the information is saved, and the async def up(self) -> None method is called. No migration will be executed twice.
+Migrate databases using the files within the `./migrations` folder. Each migration checks if it's already run. If not,
+the migration is applied, the information is saved, and the async def up(self) -> None method is called. No migration
+will be executed twice.
 
 The system will display the migration status:
+
 - OK = ✅
 - ERROR = ⚠️
 - SKIPPED = ⏭️
@@ -65,20 +76,22 @@ List all migration within the `./migrations` folder
 
 ### [-rm] Rollback migration
 
-Rollback the last database migration using the latest file in the `./migrations` folder. The `async def down(self) -> None` method within the file will be called.
+Rollback the last database migration using the latest file in the `./migrations` folder.
+The `async def down(self) -> None` method within the file will be called.
 
 The system will display the rollback status:
+
 - OK = ✅
 - ERROR = ⚠️
 - SKIPPED = ⏭️
 
 ### [-cm] Create migration
 
-Create a migration within the `./migrations` folder, if the folder not exists create it to. 
+Create a migration within the `./migrations` folder, if the folder not exists create it to.
 
 This command receive two parameters:
 
-- Migration name 
+- Migration name
 - Migration type, if not filled will use default migration template.
 
 The migration file will be like this `migration_{datetime_reference}_{migration_name}.py`
@@ -95,8 +108,8 @@ See bellow an empty template file
 ```python
 from clandestino_interfaces import AbstractMigration
 
-class Migration(AbstractMigration):
 
+class Migration(AbstractMigration):
     infra = None
 
     async def up(self) -> None:
@@ -110,7 +123,9 @@ class Migration(AbstractMigration):
 
 ## Self Implementation
 
-To create your own Clandestino implementation, simply create a file named `repository.py` inside the `./migrations` folder. This file should contain a class named `MigrateRepository` that inherits from `clandestino_interfaces.IMigrateRepository`.
+To create your own Clandestino implementation, simply create a file named `repository.py` inside the `./migrations`
+folder. This file should contain a class named `MigrateRepository` that inherits
+from `clandestino_interfaces.IMigrateRepository`.
 
 Observation: Your migrations need to handler the database connections by your self.
 
@@ -118,6 +133,7 @@ See bellow the interface:
 
 ```python
 from abc import ABC, abstractmethod
+
 
 class IMigrateRepository(ABC):
     @classmethod

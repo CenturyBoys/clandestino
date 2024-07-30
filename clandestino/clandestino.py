@@ -14,6 +14,8 @@ _cdtp = None
 _cdtm = None
 _cdte = None
 _cdts = None
+_cdt_minio = None
+_cdt_qdrant = None
 
 _loaded = False
 
@@ -82,6 +84,10 @@ def _load_migration_repository() -> cdti.IMigrateRepository:
         return _cdte.repository.ElasticsearchMigrateRepository()
     elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
         return _cdts.repository.SQLiteMigrateRepository()
+    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "MINIO":
+        return _cdt_minio.repository.MinIOMigrateRepository()
+    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "QDRANT":
+        return _cdt_qdrant.repository.QdrantMigrateRepository()
 
 
 async def migrate_database():
@@ -171,6 +177,10 @@ def _get_ref_migration(migration_type: str = None) -> str:
         return _cdte.ref.__file__
     elif migration_type == "SQLITE":
         return _cdts.ref.__file__
+    elif migration_type == "MINIO":
+        return _cdt_minio.ref.__file__
+    elif migration_type == "QDRANT":
+        return _cdt_qdrant.ref.__file__
     else:
         from .src import ref
 
@@ -248,6 +258,28 @@ def load():
             if config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
                 raise Exception(
                     "You define to use SQLITE but not install the extra package clandestino_sqlite"
+                )
+
+        try:
+            import clandestino_minio
+
+            global _cdt_minio
+            _cdt_minio = clandestino_minio
+        except ImportError as error:
+            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "MINIO":
+                raise Exception(
+                    "You define to use MINIO but not install the extra package clandestino_minio"
+                )
+
+        try:
+            import clandestino_qdrant
+
+            global _cdt_qdrant
+            _cdt_qdrant = clandestino_qdrant
+        except ImportError as error:
+            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "QDRANT":
+                raise Exception(
+                    "You define to use QDRANT but not install the extra package clandestino_qdrant"
                 )
     _loaded = True
 
