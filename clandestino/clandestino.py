@@ -14,6 +14,7 @@ _cdtp = None
 _cdtm = None
 _cdte = None
 _cdts = None
+_cdt_minio = None
 
 _loaded = False
 
@@ -82,6 +83,8 @@ def _load_migration_repository() -> cdti.IMigrateRepository:
         return _cdte.repository.ElasticsearchMigrateRepository()
     elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
         return _cdts.repository.SQLiteMigrateRepository()
+    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "MINIO":
+        return _cdt_minio.repository.MinIOMigrateRepository()
 
 
 async def migrate_database():
@@ -171,6 +174,8 @@ def _get_ref_migration(migration_type: str = None) -> str:
         return _cdte.ref.__file__
     elif migration_type == "SQLITE":
         return _cdts.ref.__file__
+    elif migration_type == "MINIO":
+        return _cdt_minio.ref.__file__
     else:
         from .src import ref
 
@@ -248,6 +253,17 @@ def load():
             if config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
                 raise Exception(
                     "You define to use SQLITE but not install the extra package clandestino_sqlite"
+                )
+
+        try:
+            import clandestino_minio
+
+            global _cdt_minio
+            _cdt_minio = clandestino_minio
+        except ImportError as error:
+            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "MINIO":
+                raise Exception(
+                    "You define to use MINIO but not install the extra package clandestino_minio"
                 )
     _loaded = True
 
