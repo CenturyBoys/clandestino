@@ -30,10 +30,19 @@ class MinioInfra:
         return cls.__client
 
     @classmethod
+    async def __close_client(cls) -> None:
+        if cls.__client is not None:
+            cls.__client = None
+
+    @classmethod
     @asynccontextmanager
     async def get_client(cls) -> Minio:
+        async_client = None
+
         try:
-            yield cls.__get_client()
+            async_client = cls.__get_client()
+            yield async_client
         except Exception as e:
             print(f"{cls.__class__}::get_client")
-            raise e
+            if async_client:
+                await cls.__close_client()

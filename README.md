@@ -22,8 +22,9 @@ the details later.
 | MongoDB       | mongo               | [here](extras/mongo/README.md)         | CLANDESTINO_MONGO_CONNECTION_STRING                                                                  |
 | SQLite        | sqlite              | [here](extras/sqlite/README.md)        | CLANDESTINO_SQLITE_DB_PATH                                                                           |
 | MinIO         | minio               | [here](extras/minio/README.md)         | CLANDESTINO_BUCKET_CONNECTION_STRING, CLANDESTINO_BUCKET_ACCESS_KEY*, CLANDESTINO_BUCKET_SECRET_KEY* |
+| Qdrant        | qdrant              | [here](extras/qdrant/README.md)        | CLANDESTINO_QDRANT_CONNECTION_STRING, CLANDESTINO_QDRANT_CONNECTION_STRING*                          |
 
-[*] Optional parameter 
+[*] Optional parameter
 
 How to install extra packages?
 
@@ -38,7 +39,7 @@ pip install 'clandestino[postgres]'
 Clandestino has some configurations that you can set as environment variables or in a `.env` file.
 
 - `CLANDESTINO_MIGRATION_REPO` If you are using any of the extra packages, you must set them with their respective
-  values: `POSTGRES`, `ELASTICSEARCH`, `MONGO`, `SQLITE`
+  values: `POSTGRES`, `ELASTICSEARCH`, `MONGO`, `SQLITE`, `MINIO`, `QDRANT`
 
 ## CLI
 
