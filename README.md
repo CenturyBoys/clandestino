@@ -22,7 +22,7 @@ the details later.
 | MongoDB       | mongo               | [here](extras/mongo/README.md)         | CLANDESTINO_MONGO_CONNECTION_STRING                                                                  |
 | SQLite        | sqlite              | [here](extras/sqlite/README.md)        | CLANDESTINO_SQLITE_DB_PATH                                                                           |
 | MinIO         | minio               | [here](extras/minio/README.md)         | CLANDESTINO_BUCKET_CONNECTION_STRING, CLANDESTINO_BUCKET_ACCESS_KEY*, CLANDESTINO_BUCKET_SECRET_KEY* |
-| Qdrant        | qdrant              | [here](extras/qdrant/README.md)        | CLANDESTINO_QDRANT_CONNECTION_STRING, CLANDESTINO_QDRANT_CONNECTION_STRING*                          |
+| Qdrant        | qdrant              | [here](extras/qdrant/README.md)        | CLANDESTINO_QDRANT_CONNECTION_STRING, CLANDESTINO_QDRANT_API_KEY*                                    |
 
 [*] Optional parameter
 

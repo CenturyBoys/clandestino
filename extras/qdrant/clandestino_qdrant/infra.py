@@ -15,7 +15,7 @@ class QdrantInfra:
     def __get_client(cls) -> AsyncQdrantClient:
         if cls.__client is None:
             str_connection = config("CLANDESTINO_QDRANT_CONNECTION_STRING")
-            api_key = config("CLANDESTINO_QDRANT_CONNECTION_STRING", default=None)
+            api_key = config("CLANDESTINO_QDRANT_API_KEY", default=None)
             cls.__client = AsyncQdrantClient(
                 url=str_connection, api_key=api_key, https=False
             )
