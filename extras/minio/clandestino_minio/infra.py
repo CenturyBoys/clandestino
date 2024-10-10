@@ -1,6 +1,7 @@
 import os
 
 from contextlib import asynccontextmanager
+from urllib.parse import urlparse
 
 from decouple import AutoConfig
 from miniopy_async import Minio
@@ -14,7 +15,7 @@ class MinioInfra:
     @classmethod
     def __get_client(cls) -> Minio:
         if cls.__client is None:
-            _bucket_url: str = config("CLANDESTINO_BUCKET_CONNECTION_STRING")
+            _bucket_url = urlparse(config("CLANDESTINO_BUCKET_CONNECTION_STRING"))
             _access_key: str | None = config(
                 "CLANDESTINO_BUCKET_ACCESS_KEY", default=None
             )
@@ -22,10 +23,10 @@ class MinioInfra:
                 "CLANDESTINO_BUCKET_SECRET_KEY", default=None
             )
             cls.__client = Minio(
-                _bucket_url,
+                _bucket_url.netloc,
                 _access_key,
                 _secret_key,
-                secure=_bucket_url.startswith("https"),
+                secure=(_bucket_url.scheme == "https"),
             )
         return cls.__client
 
