@@ -1,6 +1,6 @@
 import os
 import sqlite3
-
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from sqlite3 import Connection, Cursor
 
@@ -10,7 +10,6 @@ config = AutoConfig(search_path=os.getcwd())
 
 
 class SQLiteInfra:
-
     @classmethod
     async def __get_connection(cls) -> Connection:
         str_connection = config("CLANDESTINO_SQLITE_DB_PATH")
@@ -19,7 +18,7 @@ class SQLiteInfra:
 
     @classmethod
     @asynccontextmanager
-    async def get_cursor(cls) -> Cursor:
+    async def get_cursor(cls) -> AsyncIterator[Cursor]:
         connection = None
         cursor = None
         try:
@@ -27,7 +26,7 @@ class SQLiteInfra:
             cursor = connection.cursor()
             yield cursor
         except Exception as e:
-            print(f"{cls.__class__}::get_cursor")
+            print(f"{cls.__name__}::get_cursor")
             raise e
         finally:
             if connection:

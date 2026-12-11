@@ -1,10 +1,9 @@
-from .infra import SQLiteInfra
-
 from clandestino_interfaces import IMigrateRepository
+
+from .infra import SQLiteInfra
 
 
 class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
-
     @classmethod
     def get_control_table(cls):
         return "clandestino"
@@ -25,7 +24,7 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
     @classmethod
     async def control_table_exists(cls) -> bool:
         control_table = cls.get_control_table()
-        sql = f"""
+        sql = """
             SELECT name FROM sqlite_master
             WHERE type='table' AND name=?
         """
@@ -66,3 +65,15 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             cursor.execute(sql, [migration_name])
             result = cursor.fetchone()
         return bool(result[0])
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_table = cls.get_control_table()
+        sql = f"""
+            SELECT migration_name FROM {control_table}
+            ORDER BY id ASC
+        """
+        async with cls.get_cursor() as cursor:
+            cursor.execute(sql)
+            rows = cursor.fetchall()
+        return [row[0] for row in rows]

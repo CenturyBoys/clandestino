@@ -1,19 +1,31 @@
-from .infra import PostgresInfra
-
 from clandestino_interfaces import IMigrateRepository
+
+from .infra import PostgresInfra
 
 
 class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
+    # Arbitrary, stable key for the session-level advisory lock.
+    LOCK_KEY = 8273
 
     @classmethod
     def get_control_table(cls):
         return "clandestino"
 
     @classmethod
+    async def acquire_migration_lock(cls) -> None:
+        async with cls.get_cursor() as cursor:
+            await cursor.execute("SELECT pg_advisory_lock(%s);", [cls.LOCK_KEY])
+
+    @classmethod
+    async def release_migration_lock(cls) -> None:
+        async with cls.get_cursor() as cursor:
+            await cursor.execute("SELECT pg_advisory_unlock(%s);", [cls.LOCK_KEY])
+
+    @classmethod
     async def create_control_table(cls) -> None:
         control_table = cls.get_control_table()
         sql = f"""
-            CREATE TABLE {control_table}(
+            CREATE TABLE IF NOT EXISTS {control_table}(
                 id serial PRIMARY KEY,
                 migration_name VARCHAR ( 255 ) UNIQUE NOT NULL,
                 created_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -25,16 +37,17 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
     @classmethod
     async def control_table_exists(cls) -> bool:
         control_table = cls.get_control_table()
-        sql = f"""
+        sql = """
             SELECT EXISTS (
                 SELECT FROM pg_tables
                 WHERE tablename = %s
+                AND schemaname = ANY(current_schemas(false))
             );
         """
         async with cls.get_cursor() as cursor:
             await cursor.execute(sql, [control_table])
             result = await cursor.fetchone()
-        return bool(result[0])
+        return bool(result and result[0])
 
     @classmethod
     async def register_migration_execution(cls, migration_name: str) -> None:
@@ -67,4 +80,16 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
         async with cls.get_cursor() as cursor:
             await cursor.execute(sql, [migration_name])
             result = await cursor.fetchone()
-        return bool(result[0])
+        return bool(result and result[0])
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_table = cls.get_control_table()
+        sql = f"""
+            SELECT migration_name FROM {control_table}
+            ORDER BY id ASC;
+        """
+        async with cls.get_cursor() as cursor:
+            await cursor.execute(sql)
+            rows = await cursor.fetchall()
+        return [row[0] for row in rows]

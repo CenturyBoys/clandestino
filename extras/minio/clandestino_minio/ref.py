@@ -1,9 +1,9 @@
 from clandestino_interfaces import AbstractMigration
+
 from clandestino_minio.infra import MinioInfra
 
 
 class Migration(AbstractMigration):
-
     infra = MinioInfra()
 
     async def up(self) -> None:

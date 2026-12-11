@@ -1,14 +1,12 @@
 import datetime
 
+from clandestino_interfaces import IMigrateRepository
 from elasticsearch import NotFoundError
 
 from .infra import ElasticsearchInfra
 
-from clandestino_interfaces import IMigrateRepository
-
 
 class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
-
     @classmethod
     def get_control_index(cls):
         return "clandestino"
@@ -36,7 +34,7 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
                 id=migration_name,
                 document={
                     "name": migration_name,
-                    "created_at": str(datetime.datetime.utcnow()),
+                    "created_at": str(datetime.datetime.now(datetime.UTC)),
                 },
             )
 
@@ -57,5 +55,19 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
                     id=migration_name,
                 )
                 return bool(result)
-            except NotFoundError as e:
+            except NotFoundError:
                 return False
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        async with cls.get_client() as es_client:
+            response = await es_client.search(
+                index=cls.get_control_index(),
+                size=10000,
+                query={"match_all": {}},
+            )
+        documents = [
+            hit["_source"] for hit in response["hits"]["hits"] if hit["_id"] != "init"
+        ]
+        documents.sort(key=lambda document: document.get("created_at", ""))
+        return [document["name"] for document in documents]

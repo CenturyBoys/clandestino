@@ -1,12 +1,11 @@
 import datetime
 
-from .infra import MongoInfra
-
 from clandestino_interfaces import IMigrateRepository
+
+from .infra import MongoInfra
 
 
 class MongoMigrateRepository(IMigrateRepository, MongoInfra):
-
     @classmethod
     def get_control_collection(cls):
         return "clandestino"
@@ -29,7 +28,10 @@ class MongoMigrateRepository(IMigrateRepository, MongoInfra):
     @classmethod
     async def register_migration_execution(cls, migration_name: str) -> None:
         control_collection = cls.get_control_collection()
-        query = {"name": migration_name, "created_at": datetime.datetime.utcnow()}
+        query = {
+            "name": migration_name,
+            "created_at": datetime.datetime.now(datetime.UTC),
+        }
         async with cls.get_database() as database:
             collection = database[control_collection]
             await collection.insert_one(query)
@@ -50,3 +52,13 @@ class MongoMigrateRepository(IMigrateRepository, MongoInfra):
             collection = database[control_collection]
             result = await collection.find_one(query)
             return bool(result)
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_collection = cls.get_control_collection()
+        async with cls.get_database() as database:
+            collection = database[control_collection]
+            cursor = collection.find({"name": {"$ne": "clandestino init"}}).sort(
+                "created_at", 1
+            )
+            return [document["name"] async for document in cursor]

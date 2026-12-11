@@ -1,5 +1,5 @@
 import os
-
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from decouple import AutoConfig
@@ -9,7 +9,7 @@ config = AutoConfig(search_path=os.getcwd())
 
 
 class PostgresInfra:
-    __connection = None
+    __connection: AsyncConnection | None = None
 
     @classmethod
     async def __get_connection(cls) -> AsyncConnection:
@@ -20,14 +20,14 @@ class PostgresInfra:
 
     @classmethod
     @asynccontextmanager
-    async def get_cursor(cls) -> AsyncCursor:
+    async def get_cursor(cls) -> AsyncIterator[AsyncCursor]:
         async_connection = None
         try:
             async_connection = await cls.__get_connection()
             async with async_connection.cursor() as cursor:
                 yield cursor
         except Exception as e:
-            print(f"{cls.__class__}::get_cursor")
+            print(f"{cls.__name__}::get_cursor")
             raise e
         finally:
             if async_connection:

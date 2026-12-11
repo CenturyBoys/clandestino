@@ -2,7 +2,6 @@ from clandestino_interfaces import AbstractMigration
 
 
 class Migration(AbstractMigration):
-
     infra = None
 
     async def up(self) -> None:

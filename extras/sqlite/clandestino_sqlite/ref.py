@@ -4,7 +4,6 @@ from clandestino_sqlite.infra import SQLiteInfra
 
 
 class Migration(AbstractMigration):
-
     infra = SQLiteInfra()
 
     async def up(self) -> None:

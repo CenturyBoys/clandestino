@@ -1,304 +1,289 @@
+"""Clandestino CLI and migration runner.
+
+Backends are discovered at runtime through the ``clandestino.backends`` entry
+point group, so installing a new backend package is enough to make it available
+— the core package never needs to know about it.
+"""
+
+import asyncio
+import importlib.util
+import inspect
+import logging
 import os
 import sys
-import asyncio
-from datetime import datetime
-from decouple import AutoConfig
+from datetime import UTC, datetime
 from importlib import import_module
+from importlib.metadata import EntryPoint, entry_points
+from pathlib import Path
 from pkgutil import iter_modules
 
 import clandestino_interfaces as cdti
+import typer
+from decouple import AutoConfig
 
-config = AutoConfig(search_path=f"{os.getcwd()}")
+logger = logging.getLogger("clandestino")
 
-_cdtp = None
-_cdtm = None
-_cdte = None
-_cdts = None
-_cdt_minio = None
-_cdt_qdrant = None
+config = AutoConfig(search_path=os.getcwd())
 
-_loaded = False
+BACKENDS_GROUP = "clandestino.backends"
+MIGRATIONS_DIRNAME = "migrations"
+MIGRATION_PREFIX = "migration"
 
-OPTION_STARTSWITH = "-"
-
-available_options = {
-    "-h": {
-        "description": "Display help",
-        "params": [],
-    },
-    "-m": {
-        "description": "Migrate database",
-        "params": [],
-    },
-    "-lm": {
-        "description": "List migrations",
-        "params": [],
-    },
-    "-rm": {
-        "description": "Rollback last migration",
-        "params": [],
-    },
-    "-cm": {
-        "description": "Create database migration",
-        "params": ["name", "type"],
-    },
-}
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    help="Clandestino — async database migration tool.",
+)
 
 
-def print_sep():
-    print("=" * 100)
+# --------------------------------------------------------------------------- #
+# Backend discovery
+# --------------------------------------------------------------------------- #
+def _migrations_path() -> str:
+    return os.path.join(os.getcwd(), MIGRATIONS_DIRNAME)
 
 
-async def help_callback():
-    clandestino_options = f"cldest [{'|'.join(available_options.keys())}] [params]"
-    header = (
-        """ Clandestino is a database migration tool\n"""
-        f""" Migration repository mode is: {config('CLANDESTINO_MIGRATION_REPO')}\n"""
-        f"  {clandestino_options}\n"
-    )
-    print(header)
-    for available_option, metadata in available_options.items():
-        _option = available_option
-        _option_description = metadata["description"]
-        _option_params = metadata["params"]
-        options_str = f"    {_option}: {_option_description}"
-        if _option_params:
-            options_str += f" - params [{' '.join(_option_params)}]"
-        print(options_str)
-    print("\n")
+def discover_backends() -> dict[str, EntryPoint]:
+    """Return installed backends keyed by name, from entry points."""
+    return {ep.name.lower(): ep for ep in entry_points(group=BACKENDS_GROUP)}
+
+
+def _configured_backend() -> str | None:
+    value = config("CLANDESTINO_MIGRATION_REPO", default=None)
+    return value.lower() if value else None
+
+
+def _load_repository_class() -> type[cdti.IMigrateRepository]:
+    # 1. a user-provided ./migrations/repository.py always wins
+    self_impl = os.path.join(_migrations_path(), "repository.py")
+    if os.path.exists(self_impl):
+        spec = importlib.util.spec_from_file_location(
+            "clandestino_user_repository", self_impl
+        )
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Could not load repository from {self_impl}")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.MigrateRepository
+
+    # 2. an installed backend selected via CLANDESTINO_MIGRATION_REPO
+    backend = _configured_backend()
+    if backend is None:
+        raise RuntimeError(
+            "No migration backend configured. Set CLANDESTINO_MIGRATION_REPO "
+            "(e.g. POSTGRES) or provide ./migrations/repository.py."
+        )
+    backends = discover_backends()
+    if backend not in backends:
+        installed = ", ".join(sorted(backends)) or "none installed"
+        raise RuntimeError(
+            f"Backend '{backend}' is not installed. Install the matching extra, "
+            f"e.g. pip install 'clandestino[{backend}]'. Available: {installed}."
+        )
+    return backends[backend].load()
 
 
 def _load_migration_repository() -> cdti.IMigrateRepository:
-    self_implemented_repository = (
-        f"{os.getcwd()}{os.sep}migrations{os.sep}repository.py"
-    )
-    if os.path.exists(self_implemented_repository):
-        my_repository = import_module(self_implemented_repository)
-        return my_repository.MigrateRepository()
-
-    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "POSTGRES":
-        return _cdtp.repository.PostgresMigrateRepository()
-    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "MONGO":
-        return _cdtm.repository.MongoMigrateRepository()
-    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "ELASTICSEARCH":
-        return _cdte.repository.ElasticsearchMigrateRepository()
-    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
-        return _cdts.repository.SQLiteMigrateRepository()
-    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "MINIO":
-        return _cdt_minio.repository.MinIOMigrateRepository()
-    elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "QDRANT":
-        return _cdt_qdrant.repository.QdrantMigrateRepository()
+    return _load_repository_class()()
 
 
-async def migrate_database():
-    load()
-    print(
-        "Running migrations: " f"{cdti.MigrationStatus.OK.value} - success | ",
-        f"{cdti.MigrationStatus.ERROR.value} - error | ",
-        f"{cdti.MigrationStatus.SKIPPED.value} - skipped",
-    )
-    print_sep()
-    _path = f"{os.getcwd()}{os.sep}migrations"
-    sys.path.append(_path)
-    for importer, migration_name, is_package in iter_modules([_path]):
-        if str(migration_name).startswith("migration"):
-            if not is_package:
-                migration_import_reference = import_module(migration_name)
-                migration: cdti.AbstractMigration = (
-                    migration_import_reference.Migration(
-                        migration_name=migration_name,
-                        migration_repository=_load_migration_repository(),
-                    )
-                )
-                await migration.migrate()
-
-
-async def list_migrate_database():
-    print("Migrations: ")
-    print_sep()
-    for _, migration_name, _ in iter_modules([f"{os.getcwd()}{os.sep}migrations"]):
-        if str(migration_name).startswith("migration"):
-            print(migration_name)
-
-
-async def rollback_migration():
-    _path = f"{os.getcwd()}{os.sep}migrations"
-    sys.path.append(_path)
-    modules_list = [module for module in iter_modules([_path])]
-    if modules_list:
-        importer, migration_name, is_package = modules_list[-1]
-        if not is_package:
-            answer = input(
-                f"You relly want to roll back this migration '{migration_name}'? Y/n: "
+def _template_path(migration_type: str | None) -> str:
+    user_ref = os.path.join(_migrations_path(), "ref.py")
+    if os.path.exists(user_ref):
+        return user_ref
+    if migration_type:
+        backend = migration_type.lower()
+        backends = discover_backends()
+        if backend not in backends:
+            installed = ", ".join(sorted(backends)) or "none installed"
+            raise RuntimeError(
+                f"Backend '{backend}' is not installed; cannot use its template. "
+                f"Available: {installed}."
             )
-            if answer == "Y":
-                print(
-                    "Roll back migrations: "
-                    f"{cdti.MigrationStatus.OK.value} - success | ",
-                    f"{cdti.MigrationStatus.ERROR.value} - error | ",
-                    f"{cdti.MigrationStatus.SKIPPED.value} - skipped",
-                )
-                print_sep()
-                migration_import_reference = import_module(migration_name)
-                migration: cdti.AbstractMigration = (
-                    migration_import_reference.Migration(
-                        migration_name=migration_name,
-                        migration_repository=_load_migration_repository(),
-                    )
-                )
-                await migration.roll_back_migration()
+        cls = backends[backend].load()
+        return str(Path(inspect.getfile(cls)).with_name("ref.py"))
+    from .src import ref
+
+    return ref.__file__
+
+
+def _discover_migration_names() -> tuple[str, list[str]]:
+    path = _migrations_path()
+    names = sorted(
+        name
+        for _, name, is_package in iter_modules([path])
+        if not is_package and name.startswith(MIGRATION_PREFIX)
+    )
+    return path, names
 
 
 def _migration_name(migration_name: str) -> str:
-    datetime_reference = datetime.utcnow().strftime("%Y_%m_%d_%H_%M_%S")
-    file_name = f"migration_{datetime_reference}_{migration_name}.py"
-    return file_name
+    datetime_reference = datetime.now(UTC).strftime("%Y_%m_%d_%H_%M_%S")
+    return f"{MIGRATION_PREFIX}_{datetime_reference}_{migration_name}.py"
 
 
-def _get_path() -> str:
-    path = f"{os.getcwd()}{os.sep}migrations"
-    if not os.path.exists(path):
-        print(f"Path not exists: {path}, creating!")
-        os.mkdir(path)
-    return path
+def _build_migration(name: str, repository: cdti.IMigrateRepository):
+    module = import_module(name)
+    return module.Migration(migration_name=name, migration_repository=repository)
 
 
-def _get_ref_migration(migration_type: str = None) -> str:
-    if migration_type is not None:
-        migration_type = migration_type.upper()
-    self_implemented_repository = f"{os.getcwd()}{os.sep}migrations{os.sep}ref.py"
-    if os.path.exists(self_implemented_repository):
-        return self_implemented_repository
-    elif migration_type == "POSTGRES":
-        return _cdtp.ref.__file__
-    elif migration_type == "MONGO":
-        return _cdtm.ref.__file__
-    elif migration_type == "ELASTICSEARCH":
-        return _cdte.ref.__file__
-    elif migration_type == "SQLITE":
-        return _cdts.ref.__file__
-    elif migration_type == "MINIO":
-        return _cdt_minio.ref.__file__
-    elif migration_type == "QDRANT":
-        return _cdt_qdrant.ref.__file__
-    else:
-        from .src import ref
-
-        return ref.__file__
-
-
-async def create_database_migrate(migration_name: str, migration_type: str = None):
-    path = _get_path()
-    file_name = _migration_name(migration_name)
-    print(
-        f"Creating {migration_type if migration_type else 'empty'} migration: {file_name} ",
-        end="",
+# --------------------------------------------------------------------------- #
+# Runner (also the importable public API)
+# --------------------------------------------------------------------------- #
+def _legend(action: str) -> None:
+    typer.echo(
+        f"{action}: {cdti.MigrationStatus.OK.value} success | "
+        f"{cdti.MigrationStatus.ERROR.value} error | "
+        f"{cdti.MigrationStatus.SKIPPED.value} skipped"
     )
+    typer.echo("=" * 100)
+
+
+async def _applied_migrations(repository: cdti.IMigrateRepository) -> list[str]:
+    if not await repository.control_table_exists():
+        return []
+    return await repository.get_executed_migrations()
+
+
+async def migrate_database(step: int | None = None) -> None:
+    """Apply pending migrations in ``./migrations`` (optionally only ``step``)."""
+    _legend("Running migrations")
+    path, names = _discover_migration_names()
+    sys.path.append(path)
+    repository = _load_migration_repository()
+    await repository.acquire_migration_lock()
     try:
-        with open(f"{path}{os.sep}{file_name}", "w") as migration_file:
-            with open(_get_ref_migration(migration_type), "r") as migration_ref_file:
-                migration_file.write(migration_ref_file.read())
-        print(cdti.MigrationStatus.OK.value)
-    except BaseException as e:
-        print(cdti.MigrationStatus.ERROR.value)
-        raise e
+        applied = set(await _applied_migrations(repository))
+        pending = [name for name in names if name not in applied]
+        if step is not None:
+            pending = pending[:step]
+        for name in pending:
+            migration = _build_migration(name, repository)
+            await migration.migrate()
+    finally:
+        await repository.release_migration_lock()
 
 
-options_callback = {
-    "-h": help_callback,
-    "-m": migrate_database,
-    "-lm": list_migrate_database,
-    "-rm": rollback_migration,
-    "-cm": create_database_migrate,
-}
-
-
-def load():
-    global _loaded
-    if not _loaded:
-        try:
-            import clandestino_postgres
-
-            global _cdtp
-            _cdtp = clandestino_postgres
-        except ImportError as error:
-            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "POSTGRES":
-                raise Exception(
-                    "You define to use POSTGRES but not install the extra package clandestino_postgres"
+async def _rollback(step: int, assume_yes: bool) -> None:
+    path, names = _discover_migration_names()
+    sys.path.append(path)
+    repository = _load_migration_repository()
+    applied = await _applied_migrations(repository)
+    if not applied:
+        typer.echo("No applied migrations to roll back.")
+        return
+    # Roll back the most-recently-applied migrations first, per the control table.
+    targets = list(reversed(applied))[:step]
+    if not assume_yes:
+        joined = ", ".join(targets)
+        if not typer.confirm(
+            f"Really roll back {len(targets)} migration(s): {joined}?"
+        ):
+            raise typer.Abort()
+    _legend("Rolling back")
+    on_disk = set(names)
+    await repository.acquire_migration_lock()
+    try:
+        for name in targets:
+            if name not in on_disk:
+                typer.echo(
+                    f"{cdti.MigrationStatus.ERROR.value} {name} (file missing, skipped)"
                 )
-
-        try:
-            import clandestino_mongo
-
-            global _cdtm
-            _cdtm = clandestino_mongo
-        except ImportError as error:
-            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "MONGO":
-                raise Exception(
-                    "You define to use MONGO but not install the extra package clandestino_mongo"
-                )
-
-        try:
-            import clandestino_elasticsearch
-
-            global _cdte
-            _cdte = clandestino_elasticsearch
-        except ImportError as error:
-            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "ELASTICSEARCH":
-                raise Exception(
-                    "You define to use ELASTICSEARCH but not install the extra package clandestino_elasticsearch"
-                )
-
-        try:
-            import clandestino_sqlite
-
-            global _cdts
-            _cdts = clandestino_sqlite
-        except ImportError as error:
-            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "SQLITE":
-                raise Exception(
-                    "You define to use SQLITE but not install the extra package clandestino_sqlite"
-                )
-
-        try:
-            import clandestino_minio
-
-            global _cdt_minio
-            _cdt_minio = clandestino_minio
-        except ImportError as error:
-            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "MINIO":
-                raise Exception(
-                    "You define to use MINIO but not install the extra package clandestino_minio"
-                )
-
-        try:
-            import clandestino_qdrant
-
-            global _cdt_qdrant
-            _cdt_qdrant = clandestino_qdrant
-        except ImportError as error:
-            if config("CLANDESTINO_MIGRATION_REPO", default=False) == "QDRANT":
-                raise Exception(
-                    "You define to use QDRANT but not install the extra package clandestino_qdrant"
-                )
-    _loaded = True
+                continue
+            migration = _build_migration(name, repository)
+            await migration.roll_back_migration()
+    finally:
+        await repository.release_migration_lock()
 
 
-def main():
-    load()
-    raw_inputs_param = sys.argv[1:]
-    is_valid_option = False
-    if raw_inputs_param:
-        inputs_param = raw_inputs_param.copy()
-        option = inputs_param.pop(0)
-        if command_metadata := available_options.get(option):
-            option_params = command_metadata["params"]
-            is_valid_option = option.startswith(OPTION_STARTSWITH) and len(
-                option_params
-            ) == len(inputs_param)
-        if is_valid_option:
-            callback = options_callback[option]
-            asyncio.run(callback(*inputs_param))
+async def _status() -> None:
+    _, names = _discover_migration_names()
+    repository = _load_migration_repository()
+    applied: set[str] = set()
+    if await repository.control_table_exists():
+        applied = set(await repository.get_executed_migrations())
+    for name in names:
+        if name in applied:
+            typer.echo(f"{cdti.MigrationStatus.OK.value} {name} (applied)")
+        else:
+            typer.echo(f"{cdti.MigrationStatus.SKIPPED.value} {name} (pending)")
+    for name in sorted(applied - set(names)):
+        typer.echo(f"{cdti.MigrationStatus.ERROR.value} {name} (applied, file missing)")
 
-    if not raw_inputs_param or not is_valid_option:
-        asyncio.run(help_callback())
+
+def _create_migration(name: str, migration_type: str | None) -> None:
+    path = _migrations_path()
+    os.makedirs(path, exist_ok=True)
+    file_name = _migration_name(name)
+    template = _template_path(migration_type)
+    destination = os.path.join(path, file_name)
+    with open(destination, "w") as out_file, open(template) as template_file:
+        out_file.write(template_file.read())
+    typer.echo(f"Created {file_name} {cdti.MigrationStatus.OK.value}")
+
+
+# --------------------------------------------------------------------------- #
+# CLI commands
+# --------------------------------------------------------------------------- #
+@app.command()
+def migrate(
+    step: int = typer.Option(
+        None, "--step", "-n", help="Apply only the next N pending migrations."
+    ),
+) -> None:
+    """Apply pending migrations."""
+    asyncio.run(migrate_database(step))
+
+
+@app.command(name="list")
+def list_migrations() -> None:
+    """List migration files in ./migrations."""
+    _, names = _discover_migration_names()
+    for name in names:
+        typer.echo(name)
+
+
+@app.command()
+def status() -> None:
+    """Show applied vs pending migrations (disk cross-checked with the DB)."""
+    asyncio.run(_status())
+
+
+@app.command()
+def rollback(
+    step: int = typer.Option(
+        1, "--step", "-n", help="Number of applied migrations to roll back."
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", "-y", help="Skip the confirmation prompt (for CI)."
+    ),
+) -> None:
+    """Roll back the most recently applied migrations (per the control table)."""
+    asyncio.run(_rollback(step, yes))
+
+
+@app.command()
+def create(
+    name: str = typer.Argument(..., help="Migration name."),
+    migration_type: str = typer.Option(
+        None, "--type", "-t", help="Backend template to use (e.g. postgres)."
+    ),
+) -> None:
+    """Create a new migration file from a template."""
+    _create_migration(name, migration_type)
+
+
+@app.command()
+def backends() -> None:
+    """List installed backends discovered via entry points."""
+    installed = discover_backends()
+    if not installed:
+        typer.echo("No backends installed.")
+        return
+    for backend_name in sorted(installed):
+        typer.echo(backend_name)
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    app()

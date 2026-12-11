@@ -1,12 +1,12 @@
 import io
 
-from .infra import MinioInfra
-
 from clandestino_interfaces import IMigrateRepository
+from miniopy_async.error import S3Error
+
+from .infra import MinioInfra
 
 
 class MinIOMigrateRepository(IMigrateRepository, MinioInfra):
-
     @classmethod
     def get_control_bucket(cls):
         return "clandestino"
@@ -48,5 +48,17 @@ class MinIOMigrateRepository(IMigrateRepository, MinioInfra):
             try:
                 await client.stat_object(control_bucket, migration_name)
                 return True
-            except Exception:
-                return False
+            except S3Error as error:
+                if error.code in ("NoSuchKey", "NoSuchObject"):
+                    return False
+                raise
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_bucket = cls.get_control_bucket()
+        async with cls.get_client() as client:
+            objects = [
+                obj async for obj in client.list_objects(control_bucket, recursive=True)
+            ]
+        objects.sort(key=lambda obj: obj.last_modified)
+        return [obj.object_name for obj in objects]

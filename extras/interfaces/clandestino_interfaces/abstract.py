@@ -22,7 +22,7 @@ class AbstractMigration(ABC):
     async def __down(self) -> None:
         try:
             await self.down()
-        except BaseException as e:
+        except Exception as e:
             print(e)
 
     async def __must_run_this_migration(self) -> bool:
@@ -48,7 +48,7 @@ class AbstractMigration(ABC):
                 await self.__down()
                 await self.__remove_execution()
                 print(f" {MigrationStatus.OK.value}")
-            except BaseException as e:
+            except Exception as e:
                 print(f" {MigrationStatus.ERROR.value}")
                 raise e
         else:
@@ -62,7 +62,7 @@ class AbstractMigration(ABC):
                 await self.up()
                 await self.__save_execution()
                 print(f" {MigrationStatus.OK.value}")
-            except BaseException as e:
+            except Exception as e:
                 await self.__down()
                 print(f" {MigrationStatus.ERROR.value}")
                 raise e
