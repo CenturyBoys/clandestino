@@ -29,6 +29,7 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
                 id serial PRIMARY KEY,
                 migration_name VARCHAR ( 255 ) UNIQUE NOT NULL,
                 checksum VARCHAR ( 64 ),
+                batch INTEGER,
                 created_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
         """
@@ -52,15 +53,40 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
 
     @classmethod
     async def register_migration_execution(
-        cls, migration_name: str, checksum: str | None = None
+        cls,
+        migration_name: str,
+        checksum: str | None = None,
+        batch: int | None = None,
     ) -> None:
         control_table = cls.get_control_table()
         sql = f"""
-            INSERT INTO {control_table}(migration_name, checksum)
-            VALUES (%s, %s);
+            INSERT INTO {control_table}(migration_name, checksum, batch)
+            VALUES (%s, %s, %s);
         """
         async with cls.get_cursor() as cursor:
-            await cursor.execute(sql, [migration_name, checksum])
+            await cursor.execute(sql, [migration_name, checksum, batch])
+
+    @classmethod
+    async def get_current_batch(cls) -> int:
+        control_table = cls.get_control_table()
+        sql = f"SELECT COALESCE(MAX(batch), 0) FROM {control_table};"
+        async with cls.get_cursor() as cursor:
+            await cursor.execute(sql)
+            result = await cursor.fetchone()
+        return int(result[0]) if result and result[0] is not None else 0
+
+    @classmethod
+    async def get_last_batch_migrations(cls) -> list[str]:
+        control_table = cls.get_control_table()
+        sql = f"""
+            SELECT migration_name FROM {control_table}
+            WHERE batch = (SELECT MAX(batch) FROM {control_table})
+            ORDER BY id ASC;
+        """
+        async with cls.get_cursor() as cursor:
+            await cursor.execute(sql)
+            rows = await cursor.fetchall()
+        return [row[0] for row in rows]
 
     @classmethod
     async def get_migration_checksum(cls, migration_name: str) -> str | None:

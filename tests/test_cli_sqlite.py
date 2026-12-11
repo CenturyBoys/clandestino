@@ -132,6 +132,33 @@ def test_checksum_drift_detected_in_status(sqlite_project):
     assert "CHANGED" in result.stdout
 
 
+def test_batch_grouping_and_rollback_batch(sqlite_project):
+    tmp_path, db_path = sqlite_project
+    first = "migration_2026_01_01_00_00_01_a"
+    second = "migration_2026_01_01_00_00_02_b"
+    third = "migration_2026_01_01_00_00_03_c"
+
+    # Batch 1: apply first two together
+    _write_migration(tmp_path, first)
+    _write_migration(tmp_path, second)
+    assert runner.invoke(app, ["migrate"]).exit_code == 0
+
+    # Batch 2: a later migration applied in its own run
+    _write_migration(tmp_path, third)
+    assert runner.invoke(app, ["migrate"]).exit_code == 0
+    assert _applied(db_path) == [first, second, third]
+
+    # rollback --batch undoes only the last batch (just `third`)
+    result = runner.invoke(app, ["rollback", "--batch", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == [first, second]
+
+    # next --batch undoes the first batch (both a and b)
+    result = runner.invoke(app, ["rollback", "--batch", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == []
+
+
 def test_step_migrate_and_rollback(sqlite_project):
     tmp_path, db_path = sqlite_project
     first = "migration_2026_01_01_00_00_01_first"

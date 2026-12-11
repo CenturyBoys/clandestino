@@ -146,12 +146,15 @@ def _migration_checksum(module) -> str | None:
     return _file_checksum(file) if file else None
 
 
-def _build_migration(name: str, repository: cdti.IMigrateRepository):
+def _build_migration(
+    name: str, repository: cdti.IMigrateRepository, batch: int | None = None
+):
     module = import_module(name)
     return module.Migration(
         migration_name=name,
         migration_repository=repository,
         checksum=_migration_checksum(module),
+        batch=batch,
     )
 
 
@@ -182,18 +185,29 @@ async def migrate_database(step: int | None = None) -> None:
     repository = _load_migration_repository()
     await repository.acquire_migration_lock()
     try:
-        applied = set(await _applied_migrations(repository))
+        table_exists = await repository.control_table_exists()
+        applied = (
+            set(await repository.get_executed_migrations()) if table_exists else set()
+        )
         pending = [name for name in names if name not in applied]
         if step is not None:
             pending = pending[:step]
+        # Everything applied in this run shares the next batch number. The
+        # control table may not exist yet (created lazily by the first
+        # migration), so only query the current batch when it is present.
+        if pending:
+            current = await repository.get_current_batch() if table_exists else 0
+            batch = current + 1
+        else:
+            batch = None
         for name in pending:
-            migration = _build_migration(name, repository)
+            migration = _build_migration(name, repository, batch=batch)
             await migration.migrate()
     finally:
         await repository.release_migration_lock()
 
 
-async def _rollback(step: int, assume_yes: bool) -> None:
+async def _rollback(step: int, assume_yes: bool, whole_batch: bool) -> None:
     path, names = _discover_migration_names()
     sys.path.append(path)
     repository = _load_migration_repository()
@@ -201,8 +215,15 @@ async def _rollback(step: int, assume_yes: bool) -> None:
     if not applied:
         typer.echo("No applied migrations to roll back.")
         return
-    # Roll back the most-recently-applied migrations first, per the control table.
-    targets = list(reversed(applied))[:step]
+    if whole_batch:
+        # Undo every migration from the most recent batch, newest first.
+        targets = list(reversed(await repository.get_last_batch_migrations()))
+        if not targets:
+            typer.echo("No batch information recorded; use --step instead.")
+            return
+    else:
+        # Roll back the most-recently-applied migrations first, per the table.
+        targets = list(reversed(applied))[:step]
     if not assume_yes:
         joined = ", ".join(targets)
         if not typer.confirm(
@@ -362,12 +383,15 @@ def rollback(
     step: int = typer.Option(
         1, "--step", "-n", help="Number of applied migrations to roll back."
     ),
+    batch: bool = typer.Option(
+        False, "--batch", "-b", help="Roll back the whole last batch instead of --step."
+    ),
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Skip the confirmation prompt (for CI)."
     ),
 ) -> None:
     """Roll back the most recently applied migrations (per the control table)."""
-    asyncio.run(_rollback(step, yes))
+    asyncio.run(_rollback(step, yes, batch))
 
 
 @app.command()

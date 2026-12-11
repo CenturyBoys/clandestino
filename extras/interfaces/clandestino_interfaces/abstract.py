@@ -10,10 +10,12 @@ class AbstractMigration(ABC):
         migration_name: str,
         migration_repository: IMigrateRepository,
         checksum: str | None = None,
+        batch: int | None = None,
     ):
         self._name = migration_name
         self._repo = migration_repository
         self._checksum = checksum
+        self._batch = batch
 
     @abstractmethod
     async def up(self) -> None:
@@ -42,7 +44,7 @@ class AbstractMigration(ABC):
 
     async def __save_execution(self) -> None:
         await self._repo.register_migration_execution(
-            migration_name=self._name, checksum=self._checksum
+            migration_name=self._name, checksum=self._checksum, batch=self._batch
         )
 
     async def __remove_execution(self) -> None:

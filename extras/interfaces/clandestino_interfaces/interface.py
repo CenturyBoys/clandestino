@@ -15,7 +15,10 @@ class IMigrateRepository(ABC):
     @classmethod
     @abstractmethod
     async def register_migration_execution(
-        cls, migration_name: str, checksum: str | None = None
+        cls,
+        migration_name: str,
+        checksum: str | None = None,
+        batch: int | None = None,
     ) -> None:
         pass
 
@@ -43,6 +46,24 @@ class IMigrateRepository(ABC):
         that persist a checksum override this.
         """
         return None
+
+    @classmethod
+    async def get_current_batch(cls) -> int:
+        """Return the highest batch number recorded, or 0 if none.
+
+        Default implementation returns 0 (no batch tracking); backends that
+        persist a batch override this.
+        """
+        return 0
+
+    @classmethod
+    async def get_last_batch_migrations(cls) -> list[str]:
+        """Return the migration names in the most recent batch, oldest first.
+
+        Default implementation returns an empty list; backends that persist a
+        batch override this.
+        """
+        return []
 
     @classmethod
     async def acquire_migration_lock(cls) -> None:
