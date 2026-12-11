@@ -75,6 +75,10 @@ dev = [
     "mypy>=1.11",
     "pre-commit>=3.5",
 ]
+docs = [
+    "mkdocs-material>=9.5",
+    "mike>=2.1",
+]
 
 [tool.ruff]
 line-length = 88
