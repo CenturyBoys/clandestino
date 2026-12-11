@@ -10,13 +10,18 @@ config = AutoConfig(search_path=os.getcwd())
 
 class PostgresInfra:
     __connection: AsyncConnection | None = None
+    # While a transaction is active, cursors do not auto-commit; the commit or
+    # rollback happens once at the end of the migration.
+    _in_tx: bool = False
 
     @classmethod
     async def __get_connection(cls) -> AsyncConnection:
-        if cls.__connection is None:
+        # Connection and transaction state live on PostgresInfra itself so they
+        # are shared whether reached through the repository or PostgresInfra.
+        if PostgresInfra.__connection is None:
             str_connection = config("CLANDESTINO_POSTGRES_CONNECTION_STRING")
-            cls.__connection = await AsyncConnection.connect(str_connection)
-        return cls.__connection
+            PostgresInfra.__connection = await AsyncConnection.connect(str_connection)
+        return PostgresInfra.__connection
 
     @classmethod
     @asynccontextmanager
@@ -30,5 +35,22 @@ class PostgresInfra:
             print(f"{cls.__name__}::get_cursor")
             raise e
         finally:
-            if async_connection:
+            if async_connection and not PostgresInfra._in_tx:
                 await async_connection.commit()
+
+    @classmethod
+    async def _begin_tx(cls) -> None:
+        await cls.__get_connection()
+        PostgresInfra._in_tx = True
+
+    @classmethod
+    async def _commit_tx(cls) -> None:
+        PostgresInfra._in_tx = False
+        if PostgresInfra.__connection is not None:
+            await PostgresInfra.__connection.commit()
+
+    @classmethod
+    async def _rollback_tx(cls) -> None:
+        PostgresInfra._in_tx = False
+        if PostgresInfra.__connection is not None:
+            await PostgresInfra.__connection.rollback()

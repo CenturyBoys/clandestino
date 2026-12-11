@@ -46,7 +46,12 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
         return str(uuid.UUID(hex=hex_dig))
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls,
+        migration_name: str,
+        checksum: str | None = None,
+        batch: int | None = None,
+    ) -> None:
         control_collection = cls.get_control_collection()
         async with cls.get_client() as client:
             await client.upsert(
@@ -57,6 +62,8 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
                         vector=[1.0],
                         payload={
                             "name": migration_name,
+                            "checksum": checksum,
+                            "batch": batch,
                             "created_at": str(datetime.datetime.now(datetime.UTC)),
                         },
                     )
@@ -106,3 +113,47 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
         documents = [point.payload for point in points if point.payload]
         documents.sort(key=lambda document: document.get("created_at", ""))
         return [document["name"] for document in documents]
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        control_collection = cls.get_control_collection()
+        async with cls.get_client() as client:
+            points = await client.retrieve(
+                collection_name=control_collection,
+                ids=[cls.hash_name(migration_name)],
+                with_payload=True,
+                with_vectors=False,
+            )
+        if not points or not points[0].payload:
+            return None
+        return points[0].payload.get("checksum")
+
+    @classmethod
+    async def _all_payloads(cls) -> list[dict]:
+        control_collection = cls.get_control_collection()
+        async with cls.get_client() as client:
+            points, _ = await client.scroll(
+                collection_name=control_collection,
+                limit=10000,
+                with_payload=True,
+                with_vectors=False,
+            )
+        return [point.payload for point in points if point.payload]
+
+    @classmethod
+    async def get_current_batch(cls) -> int:
+        batches = [
+            p["batch"] for p in await cls._all_payloads() if p.get("batch") is not None
+        ]
+        return max(batches) if batches else 0
+
+    @classmethod
+    async def get_last_batch_migrations(cls) -> list[str]:
+        last_batch = await cls.get_current_batch()
+        if last_batch == 0:
+            return []
+        payloads = [
+            p for p in await cls._all_payloads() if p.get("batch") == last_batch
+        ]
+        payloads.sort(key=lambda p: p.get("created_at", ""))
+        return [p["name"] for p in payloads]

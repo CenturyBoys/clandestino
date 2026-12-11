@@ -111,6 +111,95 @@ def _write_migration(tmp_path, stem: str) -> None:
     (migrations / f"{stem}.py").write_text(_NOOP_MIGRATION)
 
 
+def test_checksum_drift_detected_in_status(sqlite_project):
+    tmp_path, _db_path = sqlite_project
+    stem = "migration_2026_01_01_00_00_01_drift"
+    _write_migration(tmp_path, stem)
+
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code == 0, result.stdout
+
+    # intact -> applied, no drift warning
+    result = runner.invoke(app, ["status"])
+    assert "CHANGED" not in result.stdout
+    assert f"{stem}" in result.stdout
+
+    # edit the already-applied migration file -> drift
+    mig = tmp_path / "migrations" / f"{stem}.py"
+    mig.write_text(mig.read_text() + "\n# edited after apply\n")
+    result = runner.invoke(app, ["status"])
+    assert result.exit_code == 0, result.stdout
+    assert "CHANGED" in result.stdout
+
+
+_FAILING_MIGRATION = """
+from clandestino_interfaces import AbstractMigration
+from clandestino_sqlite.infra import SQLiteInfra
+
+
+class Migration(AbstractMigration):
+    async def up(self) -> None:
+        async with SQLiteInfra.get_cursor() as cursor:
+            cursor.execute("CREATE TABLE widgets (id INTEGER)")
+        raise RuntimeError("boom")
+
+    async def down(self) -> None: ...
+"""
+
+
+def _table_exists(db_path, name: str) -> bool:
+    con = sqlite3.connect(db_path)
+    try:
+        row = con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", [name]
+        ).fetchone()
+    finally:
+        con.close()
+    return row is not None
+
+
+def test_failed_migration_rolls_back_atomically(sqlite_project):
+    tmp_path, db_path = sqlite_project
+    stem = "migration_2026_01_01_00_00_01_boom"
+    (tmp_path / "migrations").mkdir(exist_ok=True)
+    (tmp_path / "migrations" / f"{stem}.py").write_text(_FAILING_MIGRATION)
+
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code != 0  # the migration raised
+
+    # Transaction rolled back: neither the table the migration created nor a
+    # control-table record for it survive.
+    assert not _table_exists(db_path, "widgets")
+    assert _applied(db_path) == []
+
+
+def test_batch_grouping_and_rollback_batch(sqlite_project):
+    tmp_path, db_path = sqlite_project
+    first = "migration_2026_01_01_00_00_01_a"
+    second = "migration_2026_01_01_00_00_02_b"
+    third = "migration_2026_01_01_00_00_03_c"
+
+    # Batch 1: apply first two together
+    _write_migration(tmp_path, first)
+    _write_migration(tmp_path, second)
+    assert runner.invoke(app, ["migrate"]).exit_code == 0
+
+    # Batch 2: a later migration applied in its own run
+    _write_migration(tmp_path, third)
+    assert runner.invoke(app, ["migrate"]).exit_code == 0
+    assert _applied(db_path) == [first, second, third]
+
+    # rollback --batch undoes only the last batch (just `third`)
+    result = runner.invoke(app, ["rollback", "--batch", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == [first, second]
+
+    # next --batch undoes the first batch (both a and b)
+    result = runner.invoke(app, ["rollback", "--batch", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == []
+
+
 def test_step_migrate_and_rollback(sqlite_project):
     tmp_path, db_path = sqlite_project
     first = "migration_2026_01_01_00_00_01_first"
