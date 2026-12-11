@@ -151,13 +151,17 @@ async def migrate_database(step: int | None = None) -> None:
     path, names = _discover_migration_names()
     sys.path.append(path)
     repository = _load_migration_repository()
-    applied = set(await _applied_migrations(repository))
-    pending = [name for name in names if name not in applied]
-    if step is not None:
-        pending = pending[:step]
-    for name in pending:
-        migration = _build_migration(name, repository)
-        await migration.migrate()
+    await repository.acquire_migration_lock()
+    try:
+        applied = set(await _applied_migrations(repository))
+        pending = [name for name in names if name not in applied]
+        if step is not None:
+            pending = pending[:step]
+        for name in pending:
+            migration = _build_migration(name, repository)
+            await migration.migrate()
+    finally:
+        await repository.release_migration_lock()
 
 
 async def _rollback(step: int, assume_yes: bool) -> None:
@@ -178,14 +182,18 @@ async def _rollback(step: int, assume_yes: bool) -> None:
             raise typer.Abort()
     _legend("Rolling back")
     on_disk = set(names)
-    for name in targets:
-        if name not in on_disk:
-            typer.echo(
-                f"{cdti.MigrationStatus.ERROR.value} {name} (file missing, skipped)"
-            )
-            continue
-        migration = _build_migration(name, repository)
-        await migration.roll_back_migration()
+    await repository.acquire_migration_lock()
+    try:
+        for name in targets:
+            if name not in on_disk:
+                typer.echo(
+                    f"{cdti.MigrationStatus.ERROR.value} {name} (file missing, skipped)"
+                )
+                continue
+            migration = _build_migration(name, repository)
+            await migration.roll_back_migration()
+    finally:
+        await repository.release_migration_lock()
 
 
 async def _status() -> None:

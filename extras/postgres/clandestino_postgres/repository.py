@@ -4,15 +4,28 @@ from .infra import PostgresInfra
 
 
 class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
+    # Arbitrary, stable key for the session-level advisory lock.
+    LOCK_KEY = 8273
+
     @classmethod
     def get_control_table(cls):
         return "clandestino"
 
     @classmethod
+    async def acquire_migration_lock(cls) -> None:
+        async with cls.get_cursor() as cursor:
+            await cursor.execute("SELECT pg_advisory_lock(%s);", [cls.LOCK_KEY])
+
+    @classmethod
+    async def release_migration_lock(cls) -> None:
+        async with cls.get_cursor() as cursor:
+            await cursor.execute("SELECT pg_advisory_unlock(%s);", [cls.LOCK_KEY])
+
+    @classmethod
     async def create_control_table(cls) -> None:
         control_table = cls.get_control_table()
         sql = f"""
-            CREATE TABLE {control_table}(
+            CREATE TABLE IF NOT EXISTS {control_table}(
                 id serial PRIMARY KEY,
                 migration_name VARCHAR ( 255 ) UNIQUE NOT NULL,
                 created_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP

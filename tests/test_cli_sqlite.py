@@ -75,6 +75,14 @@ def test_create_migrate_list_rollback(sqlite_project):
     assert f"{migration_name} (pending)" in result.stdout
 
 
+async def test_default_migration_lock_is_noop():
+    from clandestino_sqlite.repository import SQLiteMigrateRepository
+
+    # The default (non-Postgres) lock is a harmless no-op.
+    assert await SQLiteMigrateRepository.acquire_migration_lock() is None
+    assert await SQLiteMigrateRepository.release_migration_lock() is None
+
+
 _NOOP_MIGRATION = """
 from clandestino_interfaces import AbstractMigration
 
