@@ -9,6 +9,22 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
         return "clandestino"
 
     @classmethod
+    def supports_transactions(cls) -> bool:
+        return True
+
+    @classmethod
+    async def begin_transaction(cls) -> None:
+        await cls._begin_tx()
+
+    @classmethod
+    async def commit_transaction(cls) -> None:
+        await cls._commit_tx()
+
+    @classmethod
+    async def rollback_transaction(cls) -> None:
+        await cls._rollback_tx()
+
+    @classmethod
     async def create_control_table(cls) -> None:
         control_table = cls.get_control_table()
         sql = f"""

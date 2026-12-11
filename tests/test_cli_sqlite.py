@@ -132,6 +132,47 @@ def test_checksum_drift_detected_in_status(sqlite_project):
     assert "CHANGED" in result.stdout
 
 
+_FAILING_MIGRATION = """
+from clandestino_interfaces import AbstractMigration
+from clandestino_sqlite.infra import SQLiteInfra
+
+
+class Migration(AbstractMigration):
+    async def up(self) -> None:
+        async with SQLiteInfra.get_cursor() as cursor:
+            cursor.execute("CREATE TABLE widgets (id INTEGER)")
+        raise RuntimeError("boom")
+
+    async def down(self) -> None: ...
+"""
+
+
+def _table_exists(db_path, name: str) -> bool:
+    con = sqlite3.connect(db_path)
+    try:
+        row = con.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name=?", [name]
+        ).fetchone()
+    finally:
+        con.close()
+    return row is not None
+
+
+def test_failed_migration_rolls_back_atomically(sqlite_project):
+    tmp_path, db_path = sqlite_project
+    stem = "migration_2026_01_01_00_00_01_boom"
+    (tmp_path / "migrations").mkdir(exist_ok=True)
+    (tmp_path / "migrations" / f"{stem}.py").write_text(_FAILING_MIGRATION)
+
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code != 0  # the migration raised
+
+    # Transaction rolled back: neither the table the migration created nor a
+    # control-table record for it survive.
+    assert not _table_exists(db_path, "widgets")
+    assert _applied(db_path) == []
+
+
 def test_batch_grouping_and_rollback_batch(sqlite_project):
     tmp_path, db_path = sqlite_project
     first = "migration_2026_01_01_00_00_01_a"

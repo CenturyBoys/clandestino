@@ -67,14 +67,20 @@ class AbstractMigration(ABC):
     async def migrate(self) -> None:
         print(f"-> running {self._name}", end="")
         must_run_this_migration = await self.__must_run_this_migration()
-        if must_run_this_migration:
-            try:
-                await self.up()
-                await self.__save_execution()
-                print(f" {MigrationStatus.OK.value}")
-            except Exception as e:
-                await self.__down()
-                print(f" {MigrationStatus.ERROR.value}")
-                raise e
-        else:
+        if not must_run_this_migration:
             print(f" {MigrationStatus.SKIPPED.value}")
+            return
+        await self._repo.begin_transaction()
+        try:
+            await self.up()
+            await self.__save_execution()
+            await self._repo.commit_transaction()
+            print(f" {MigrationStatus.OK.value}")
+        except Exception as e:
+            # Atomic backends undo everything via the rollback; for
+            # non-transactional backends fall back to a best-effort down().
+            await self._repo.rollback_transaction()
+            if not self._repo.supports_transactions():
+                await self.__down()
+            print(f" {MigrationStatus.ERROR.value}")
+            raise e

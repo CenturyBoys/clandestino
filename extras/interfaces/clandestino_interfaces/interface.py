@@ -66,6 +66,30 @@ class IMigrateRepository(ABC):
         return []
 
     @classmethod
+    def supports_transactions(cls) -> bool:
+        """Whether this backend runs each migration inside a transaction.
+
+        Default is False; transactional backends (e.g. SQLite, Postgres)
+        override this and the begin/commit/rollback hooks below.
+        """
+        return False
+
+    @classmethod
+    async def begin_transaction(cls) -> None:
+        """Start a transaction. Default is a no-op."""
+        return None
+
+    @classmethod
+    async def commit_transaction(cls) -> None:
+        """Commit the current transaction. Default is a no-op."""
+        return None
+
+    @classmethod
+    async def rollback_transaction(cls) -> None:
+        """Roll back the current transaction. Default is a no-op."""
+        return None
+
+    @classmethod
     async def acquire_migration_lock(cls) -> None:
         """Take a cross-process lock so concurrent runs serialize.
 

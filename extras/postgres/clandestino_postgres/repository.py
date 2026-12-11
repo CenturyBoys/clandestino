@@ -12,6 +12,22 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
         return "clandestino"
 
     @classmethod
+    def supports_transactions(cls) -> bool:
+        return True
+
+    @classmethod
+    async def begin_transaction(cls) -> None:
+        await cls._begin_tx()
+
+    @classmethod
+    async def commit_transaction(cls) -> None:
+        await cls._commit_tx()
+
+    @classmethod
+    async def rollback_transaction(cls) -> None:
+        await cls._rollback_tx()
+
+    @classmethod
     async def acquire_migration_lock(cls) -> None:
         async with cls.get_cursor() as cursor:
             await cursor.execute("SELECT pg_advisory_lock(%s);", [cls.LOCK_KEY])
