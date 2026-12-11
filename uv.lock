@@ -667,7 +667,7 @@ wheels = [
 
 [[package]]
 name = "clandestino"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -741,7 +741,7 @@ docs = [
 
 [[package]]
 name = "clandestino-elasticsearch"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/elasticsearch" }
 dependencies = [
     { name = "aiohttp" },
@@ -760,12 +760,12 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-interfaces"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/interfaces" }
 
 [[package]]
 name = "clandestino-minio"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/minio" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -782,7 +782,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-mongo"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/mongo" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -799,7 +799,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-postgres"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/postgres" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -816,7 +816,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-qdrant"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/qdrant" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -833,7 +833,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-sqlite"
-version = "0.3.0"
+version = "0.4.0"
 source = { editable = "extras/sqlite" }
 dependencies = [
     { name = "clandestino-interfaces" },

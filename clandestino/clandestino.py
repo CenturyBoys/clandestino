@@ -36,6 +36,9 @@ config = AutoConfig(search_path=os.getcwd())
 BACKENDS_GROUP = "clandestino.backends"
 MIGRATIONS_DIRNAME = "migrations"
 MIGRATION_PREFIX = "migration"
+SEEDS_DIRNAME = "seeds"
+SEED_PREFIX = "seed"
+SEED_LOCK_PREFIX = "seed:"  # control-store key namespace for --once seeds
 
 app = typer.Typer(
     add_completion=False,
@@ -134,6 +137,27 @@ def _discover_migration_names() -> tuple[str, list[str]]:
 def _migration_name(migration_name: str) -> str:
     datetime_reference = datetime.now(UTC).strftime("%Y_%m_%d_%H_%M_%S")
     return f"{MIGRATION_PREFIX}_{datetime_reference}_{migration_name}.py"
+
+
+def _seeds_path() -> str:
+    return os.path.join(os.getcwd(), SEEDS_DIRNAME)
+
+
+def _discover_seed_names() -> tuple[str, list[str]]:
+    path = _seeds_path()
+    if not os.path.isdir(path):
+        return path, []
+    names = sorted(
+        name
+        for _, name, is_package in iter_modules([path])
+        if not is_package and name.startswith(SEED_PREFIX)
+    )
+    return path, names
+
+
+def _seed_file_name(seed_name: str) -> str:
+    datetime_reference = datetime.now(UTC).strftime("%Y_%m_%d_%H_%M_%S")
+    return f"{SEED_PREFIX}_{datetime_reference}_{seed_name}.py"
 
 
 def _file_checksum(path: str) -> str:
@@ -282,6 +306,63 @@ async def _status() -> None:
         )
 
 
+def _seed_allowed() -> bool:
+    value = config("CLANDESTINO_ALLOW_SEED", default="")
+    return str(value).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _build_seed(name: str):
+    module = import_module(name)
+    return module.Seed()
+
+
+async def _run_seeds(once: bool) -> None:
+    if not _seed_allowed():
+        console.print(
+            "[red]Seeding is disabled.[/] Set [bold]CLANDESTINO_ALLOW_SEED=1[/] "
+            "to run seeds (guards against seeding production by accident)."
+        )
+        raise typer.Exit(code=1)
+    path, names = _discover_seed_names()
+    if not names:
+        typer.echo("No seeds found in ./seeds.")
+        return
+    sys.path.append(path)
+    _legend("Seeding")
+    repository = _load_migration_repository() if once else None
+    for name in names:
+        lock_key = f"{SEED_LOCK_PREFIX}{name}"
+        if once and repository is not None:
+            if not await repository.control_table_exists():
+                await repository.create_control_table()
+            if await repository.migration_already_executed(migration_name=lock_key):
+                console.print(
+                    f"[yellow]{cdti.MigrationStatus.SKIPPED.value} {name}[/] [dim](once, already run)[/]"
+                )
+                continue
+        console.print(f"-> seeding {name}", end="")
+        try:
+            await _build_seed(name).run()
+            if once and repository is not None:
+                await repository.register_migration_execution(migration_name=lock_key)
+            console.print(f" {cdti.MigrationStatus.OK.value}")
+        except Exception:
+            console.print(f" {cdti.MigrationStatus.ERROR.value}")
+            raise
+
+
+def _create_seed(name: str) -> None:
+    from .src import ref_seed
+
+    path = _seeds_path()
+    os.makedirs(path, exist_ok=True)
+    file_name = _seed_file_name(name)
+    destination = os.path.join(path, file_name)
+    with open(destination, "w") as out_file, open(ref_seed.__file__) as template_file:
+        out_file.write(template_file.read())
+    typer.echo(f"Created {file_name} {cdti.MigrationStatus.OK.value}")
+
+
 def _create_migration(name: str, migration_type: str | None) -> None:
     path = _migrations_path()
     os.makedirs(path, exist_ok=True)
@@ -337,7 +418,8 @@ def _home() -> None:
     table.add_row("[cyan]migrate[/]", "apply pending migrations")
     table.add_row("[cyan]status[/]", "applied vs pending")
     table.add_row("[cyan]rollback[/]", "undo the last applied migration")
-    table.add_row("[cyan]create[/]", "scaffold a new migration")
+    table.add_row("[cyan]create[/]", "scaffold a new migration (or --seed)")
+    table.add_row("[cyan]seed[/]", "run data seeds from ./seeds")
     table.add_row("[cyan]list[/]", "list migration files")
     table.add_row("[cyan]backends[/]", "list installed backends")
     console.print(table)
@@ -396,13 +478,29 @@ def rollback(
 
 @app.command()
 def create(
-    name: str = typer.Argument(..., help="Migration name."),
+    name: str = typer.Argument(..., help="Migration (or seed) name."),
     migration_type: str = typer.Option(
         None, "--type", "-t", help="Backend template to use (e.g. postgres)."
     ),
+    seed: bool = typer.Option(
+        False, "--seed", "-s", help="Scaffold a seed in ./seeds instead of a migration."
+    ),
 ) -> None:
-    """Create a new migration file from a template."""
-    _create_migration(name, migration_type)
+    """Create a new migration (or, with --seed, a seed) from a template."""
+    if seed:
+        _create_seed(name)
+    else:
+        _create_migration(name, migration_type)
+
+
+@app.command()
+def seed(
+    once: bool = typer.Option(
+        False, "--once", help="Track each seed and run it only once."
+    ),
+) -> None:
+    """Run data seeds from ./seeds (requires CLANDESTINO_ALLOW_SEED)."""
+    asyncio.run(_run_seeds(once))
 
 
 @app.command()

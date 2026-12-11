@@ -40,3 +40,81 @@ jobs:
         run: uv sync --all-extras --dev --python ${{ matrix.python-version }}
       - name: Tests
         run: uv run --python ${{ matrix.python-version }} pytest
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clandestino
+          POSTGRES_PASSWORD: clandestino
+          POSTGRES_DB: clandestino
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clandestino"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+        ports: ["9200:9200"]
+      qdrant:
+        image: qdrant/qdrant:latest
+        ports: ["6333:6333"]
+    env:
+      CLANDESTINO_RUN_INTEGRATION: "1"
+      CLANDESTINO_POSTGRES_CONNECTION_STRING: postgresql://clandestino:clandestino@localhost:5432/clandestino
+      CLANDESTINO_MONGO_CONNECTION_STRING: mongodb://localhost:27017/clandestino
+      CLANDESTINO_ELASTICSEARCH_CONNECTION_STRING: http://localhost:9200
+      CLANDESTINO_BUCKET_CONNECTION_STRING: http://localhost:9000
+      CLANDESTINO_BUCKET_ACCESS_KEY: minioadmin
+      CLANDESTINO_BUCKET_SECRET_KEY: minioadmin
+      CLANDESTINO_QDRANT_CONNECTION_STRING: http://localhost:6333
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Start MinIO (best-effort)
+        # The official MinIO image needs a `server` command (service containers
+        # can't override it) and its registry tags churn, so run it directly
+        # and treat it as optional — the test skips if it isn't up.
+        continue-on-error: true
+        run: |
+          if docker run -d --name minio -p 9000:9000 \
+               -e MINIO_ROOT_USER=minioadmin \
+               -e MINIO_ROOT_PASSWORD=minioadmin \
+               quay.io/minio/minio:RELEASE.2024-01-16T16-07-38Z server /data; then
+            echo "MINIO_AVAILABLE=1" >> "$GITHUB_ENV"
+          else
+            echo "MinIO could not start; its integration test will be skipped."
+          fi
+      - name: Wait for HTTP services
+        run: |
+          wait_http() {
+            echo "waiting for $1"
+            for i in $(seq 1 "$2"); do
+              if curl -fsS "$1" >/dev/null 2>&1; then echo "  up"; return 0; fi
+              sleep 2
+            done
+            echo "  TIMEOUT: $1"; return 1
+          }
+          wait_http "http://localhost:9200" 60
+          wait_http "http://localhost:6333/readyz" 60
+          if [ "${MINIO_AVAILABLE:-}" = "1" ]; then
+            wait_http "http://localhost:9000/minio/health/live" 30 || echo "minio unhealthy, skipping"
+          fi
+      - name: Sync (all extras)
+        run: uv sync --all-extras --dev
+      - name: Integration tests
+        run: uv run pytest tests/integration -v --no-cov
