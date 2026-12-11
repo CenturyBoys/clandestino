@@ -67,12 +67,6 @@ jobs:
           xpack.security.enabled: "false"
           ES_JAVA_OPTS: "-Xms512m -Xmx512m"
         ports: ["9200:9200"]
-      minio:
-        image: bitnami/minio:latest
-        env:
-          MINIO_ROOT_USER: minioadmin
-          MINIO_ROOT_PASSWORD: minioadmin
-        ports: ["9000:9000"]
       qdrant:
         image: qdrant/qdrant:latest
         ports: ["6333:6333"]
@@ -91,6 +85,14 @@ jobs:
         with:
           enable-cache: true
           python-version: "3.12"
+      - name: Start MinIO
+        # The official MinIO image needs a `server` command, which service
+        # containers can't override, so run it directly here instead.
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER=minioadmin \
+            -e MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio server /data
       - name: Wait for HTTP services
         run: |
           for url in \
