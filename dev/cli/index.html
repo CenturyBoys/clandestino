@@ -16,7 +16,7 @@
         <link rel="prev" href="..">
       
       
-        <link rel="next" href="../backends/">
+        <link rel="next" href="../architecture/">
       
       
         
@@ -385,10 +385,48 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#home-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Home screen
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
       
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../architecture/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -533,6 +571,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#home-screen" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Home screen
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -614,6 +663,11 @@ migration's file is missing it is reported and skipped.</p>
 <h2 id="concurrency">Concurrency<a class="headerlink" href="#concurrency" title="Permanent link">&para;</a></h2>
 <p>On backends that support it (Postgres), the run takes a cross-process lock so
 two deploys migrating at once serialize instead of racing.</p>
+<h2 id="home-screen">Home screen<a class="headerlink" href="#home-screen" title="Permanent link">&para;</a></h2>
+<p>Running <code>cdt</code> with no command shows a welcome screen: the configured backend
+(from the environment), how many migration files are on disk, and the installed
+backends. It reads only the environment and the filesystem — it never opens a
+database connection, so it is safe to run anywhere.</p>
 
 
 
