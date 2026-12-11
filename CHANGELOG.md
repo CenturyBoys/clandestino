@@ -7,6 +7,25 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 All eight packages (the core, `clandestino-interfaces`, and the six backends)
 are released in lockstep under a single version.
 
+## [0.4.0] - 2026-12-11
+
+### Added
+- **`cdt seed`**: data seeding from `./seeds/seed_*.py` (`Seed` class with an
+  async `run()`). Default runs every seed on each invocation (write them
+  idempotently); `--once` tracks each seed in the control store and runs it
+  only once. Gated behind `CLANDESTINO_ALLOW_SEED` so production is not seeded
+  by accident. `cdt create <name> --seed` scaffolds a seed.
+- **Integration CI**: a dedicated `integration` job runs Postgres, MongoDB,
+  Elasticsearch, MinIO, and Qdrant as service containers and exercises each
+  backend through the full `IMigrateRepository` contract against the live
+  service — closing the gap where only SQLite was tested end-to-end.
+
+### Note
+- Clandestino remains an imperative migration runner, not an ORM: it does not
+  model your schema or infer relationships. Ordering (migrations and seeds) and
+  foreign keys are expressed in the code you write; the tool guarantees order,
+  atomicity, checksums, and bookkeeping.
+
 ## [0.3.0] - 2026-12-11
 
 ### Added

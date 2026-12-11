@@ -26,6 +26,7 @@ theme:
 nav:
   - Home: index.md
   - CLI: cli.md
+  - Seeds: seeds.md
   - Architecture: architecture.md
   - Backends: backends.md
   - Self-implementation: self-implementation.md

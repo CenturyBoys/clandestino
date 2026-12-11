@@ -15,6 +15,8 @@ backend just to show help.
 | `cdt rollback --batch` | Roll back the entire most recent batch (one `migrate` run). |
 | `cdt rollback --yes` | Skip the confirmation prompt (use in CI). |
 | `cdt create NAME --type BACKEND` | Scaffold a new migration from a backend template. |
+| `cdt create NAME --seed` | Scaffold a data seed in `./seeds`. |
+| `cdt seed` | Run data seeds (see [Seeds](seeds.md); needs `CLANDESTINO_ALLOW_SEED`). |
 | `cdt backends` | List installed backends (discovered via entry points). |
 
 ## Ordering
