@@ -634,6 +634,33 @@ migration. The presence of a record means "already applied".</p>
 <td>✅</td>
 </tr>
 <tr>
+<td>Checksums &amp; drift</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Batch grouping</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Transactional migrations</td>
+<td>✅</td>
+<td>✅</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
 <td>Cross-process lock</td>
 <td>✅ advisory</td>
 <td>—</td>
@@ -646,8 +673,9 @@ migration. The presence of a record means "already applied".</p>
 </table>
 <div class="admonition note">
 <p class="admonition-title">Note</p>
-<p>Transactional DDL and per-migration checksums are planned for a future
-release (0.3.0).</p>
+<p>Only SQLite is exercised end-to-end in CI; the other backends implement the
+same contract and are reviewed, not live-tested. Transactional migrations
+require a backend with real transactions (SQLite, Postgres).</p>
 </div>
 
 
