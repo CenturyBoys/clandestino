@@ -40,3 +40,71 @@ jobs:
         run: uv sync --all-extras --dev --python ${{ matrix.python-version }}
       - name: Tests
         run: uv run --python ${{ matrix.python-version }} pytest
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: clandestino
+          POSTGRES_PASSWORD: clandestino
+          POSTGRES_DB: clandestino
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U clandestino"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping:1})'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+        env:
+          discovery.type: single-node
+          xpack.security.enabled: "false"
+          ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+        ports: ["9200:9200"]
+      minio:
+        image: bitnami/minio:latest
+        env:
+          MINIO_ROOT_USER: minioadmin
+          MINIO_ROOT_PASSWORD: minioadmin
+        ports: ["9000:9000"]
+      qdrant:
+        image: qdrant/qdrant:latest
+        ports: ["6333:6333"]
+    env:
+      CLANDESTINO_RUN_INTEGRATION: "1"
+      CLANDESTINO_POSTGRES_CONNECTION_STRING: postgresql://clandestino:clandestino@localhost:5432/clandestino
+      CLANDESTINO_MONGO_CONNECTION_STRING: mongodb://localhost:27017/clandestino
+      CLANDESTINO_ELASTICSEARCH_CONNECTION_STRING: http://localhost:9200
+      CLANDESTINO_BUCKET_CONNECTION_STRING: http://localhost:9000
+      CLANDESTINO_BUCKET_ACCESS_KEY: minioadmin
+      CLANDESTINO_BUCKET_SECRET_KEY: minioadmin
+      CLANDESTINO_QDRANT_CONNECTION_STRING: http://localhost:6333
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Wait for HTTP services
+        run: |
+          for url in \
+            "http://localhost:9200" \
+            "http://localhost:9000/minio/health/live" \
+            "http://localhost:6333/readyz"; do
+            echo "waiting for $url"
+            for i in $(seq 1 60); do
+              if curl -fsS "$url" >/dev/null 2>&1; then echo "  up"; break; fi
+              sleep 2
+              if [ "$i" = "60" ]; then echo "  TIMEOUT: $url"; exit 1; fi
+            done
+          done
+      - name: Sync (all extras)
+        run: uv sync --all-extras --dev
+      - name: Integration tests
+        run: uv run pytest tests/integration -v --no-cov
