@@ -18,5 +18,8 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["clandestino_sqlite"]
 
+[project.entry-points."clandestino.backends"]
+sqlite = "clandestino_sqlite.repository:SQLiteMigrateRepository"
+
 [tool.uv.sources]
 clandestino-interfaces = { workspace = true }

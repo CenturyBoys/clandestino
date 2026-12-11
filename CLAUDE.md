@@ -72,6 +72,7 @@ Configuration is read from env vars / a local `.env` via `python-decouple`:
 ```python
 from clandestino_interfaces import AbstractMigration
 
+
 class Migration(AbstractMigration):
     async def up(self) -> None: ...
     async def down(self) -> None: ...

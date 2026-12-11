@@ -1,10 +1,9 @@
-from .infra import SQLiteInfra
-
 from clandestino_interfaces import IMigrateRepository
+
+from .infra import SQLiteInfra
 
 
 class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
-
     @classmethod
     def get_control_table(cls):
         return "clandestino"
@@ -25,7 +24,7 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
     @classmethod
     async def control_table_exists(cls) -> bool:
         control_table = cls.get_control_table()
-        sql = f"""
+        sql = """
             SELECT name FROM sqlite_master
             WHERE type='table' AND name=?
         """

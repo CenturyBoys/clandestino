@@ -9,7 +9,7 @@ import clandestino.clandestino as cdt
 def _write_self_impl(migrations_dir: Path) -> None:
     migrations_dir.mkdir(parents=True, exist_ok=True)
     (migrations_dir / "repository.py").write_text(
-        '''
+        """
 from clandestino_interfaces import IMigrateRepository
 
 
@@ -30,7 +30,7 @@ class MigrateRepository(IMigrateRepository):
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None: ...
-'''
+"""
     )
 
 
@@ -49,4 +49,6 @@ def test_self_implemented_repository_loads(tmp_path, monkeypatch):
 
 def test_migration_name_is_timestamped():
     name = cdt._migration_name("add_users")
-    assert re.fullmatch(r"migration_\d{4}_\d{2}_\d{2}_\d{2}_\d{2}_\d{2}_add_users\.py", name)
+    assert re.fullmatch(
+        r"migration_\d{4}_\d{2}_\d{2}_\d{2}_\d{2}_\d{2}_add_users\.py", name
+    )

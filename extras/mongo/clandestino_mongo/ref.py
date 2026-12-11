@@ -1,9 +1,9 @@
 from clandestino_interfaces import AbstractMigration
+
 from clandestino_mongo.infra import MongoInfra
 
 
 class Migration(AbstractMigration):
-
     infra = MongoInfra()
 
     async def up(self) -> None:

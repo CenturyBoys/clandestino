@@ -5,13 +5,12 @@ import uuid
 from clandestino_interfaces import IMigrateRepository
 from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.models import MatchValue
-from qdrant_client.models import VectorParams, Distance, Filter, FieldCondition
+from qdrant_client.models import Distance, FieldCondition, Filter, VectorParams
 
 from .infra import QdrantInfra
 
 
 class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
-
     @classmethod
     def get_control_collection(cls):
         return "clandestino"
@@ -53,7 +52,7 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
                         "vector": [1],
                         "payload": {
                             "name": migration_name,
-                            "created_at": str(datetime.datetime.now(datetime.timezone.utc)),
+                            "created_at": str(datetime.datetime.now(datetime.UTC)),
                         },
                     }
                 ],

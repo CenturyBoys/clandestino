@@ -1,0 +1,65 @@
+"""End-to-end CLI test against a real SQLite database."""
+
+import sqlite3
+
+import pytest
+from typer.testing import CliRunner
+
+from clandestino.clandestino import app
+
+runner = CliRunner()
+
+
+@pytest.fixture()
+def sqlite_project(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    db_path = tmp_path / "clandestino.db"
+    monkeypatch.setenv("CLANDESTINO_MIGRATION_REPO", "SQLITE")
+    monkeypatch.setenv("CLANDESTINO_SQLITE_DB_PATH", str(db_path))
+    return tmp_path, db_path
+
+
+def _applied(db_path) -> list[str]:
+    con = sqlite3.connect(db_path)
+    try:
+        rows = con.execute("SELECT migration_name FROM clandestino").fetchall()
+    finally:
+        con.close()
+    return [r[0] for r in rows]
+
+
+def test_backends_command_lists_sqlite():
+    result = runner.invoke(app, ["backends"])
+    assert result.exit_code == 0
+    assert "sqlite" in result.stdout
+
+
+def test_create_migrate_list_rollback(sqlite_project):
+    tmp_path, db_path = sqlite_project
+
+    # create
+    result = runner.invoke(app, ["create", "init", "--type", "sqlite"])
+    assert result.exit_code == 0, result.stdout
+    created = list((tmp_path / "migrations").glob("migration_*_init.py"))
+    assert len(created) == 1
+    migration_name = created[0].stem
+
+    # list
+    result = runner.invoke(app, ["list"])
+    assert result.exit_code == 0
+    assert migration_name in result.stdout
+
+    # migrate -> recorded in control table
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == [migration_name]
+
+    # migrate again -> idempotent (still a single row)
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code == 0
+    assert _applied(db_path) == [migration_name]
+
+    # rollback --yes -> row removed
+    result = runner.invoke(app, ["rollback", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == []

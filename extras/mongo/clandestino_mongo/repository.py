@@ -1,12 +1,11 @@
 import datetime
 
-from .infra import MongoInfra
-
 from clandestino_interfaces import IMigrateRepository
+
+from .infra import MongoInfra
 
 
 class MongoMigrateRepository(IMigrateRepository, MongoInfra):
-
     @classmethod
     def get_control_collection(cls):
         return "clandestino"
@@ -31,7 +30,7 @@ class MongoMigrateRepository(IMigrateRepository, MongoInfra):
         control_collection = cls.get_control_collection()
         query = {
             "name": migration_name,
-            "created_at": datetime.datetime.now(datetime.timezone.utc),
+            "created_at": datetime.datetime.now(datetime.UTC),
         }
         async with cls.get_database() as database:
             collection = database[control_collection]

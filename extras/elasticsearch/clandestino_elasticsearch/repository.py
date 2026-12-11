@@ -1,14 +1,12 @@
 import datetime
 
+from clandestino_interfaces import IMigrateRepository
 from elasticsearch import NotFoundError
 
 from .infra import ElasticsearchInfra
 
-from clandestino_interfaces import IMigrateRepository
-
 
 class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
-
     @classmethod
     def get_control_index(cls):
         return "clandestino"
@@ -36,7 +34,7 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
                 id=migration_name,
                 document={
                     "name": migration_name,
-                    "created_at": str(datetime.datetime.now(datetime.timezone.utc)),
+                    "created_at": str(datetime.datetime.now(datetime.UTC)),
                 },
             )
 
@@ -57,5 +55,5 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
                     id=migration_name,
                 )
                 return bool(result)
-            except NotFoundError as e:
+            except NotFoundError:
                 return False

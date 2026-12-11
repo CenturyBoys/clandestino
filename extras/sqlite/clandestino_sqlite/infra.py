@@ -1,6 +1,5 @@
 import os
 import sqlite3
-
 from contextlib import asynccontextmanager
 from sqlite3 import Connection, Cursor
 
@@ -10,7 +9,6 @@ config = AutoConfig(search_path=os.getcwd())
 
 
 class SQLiteInfra:
-
     @classmethod
     async def __get_connection(cls) -> Connection:
         str_connection = config("CLANDESTINO_SQLITE_DB_PATH")

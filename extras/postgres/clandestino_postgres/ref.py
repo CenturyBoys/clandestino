@@ -1,9 +1,9 @@
 from clandestino_interfaces import AbstractMigration
+
 from clandestino_postgres.infra import PostgresInfra
 
 
 class Migration(AbstractMigration):
-
     infra = PostgresInfra()
 
     async def up(self) -> None:

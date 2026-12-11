@@ -1,14 +1,12 @@
 import io
 
+from clandestino_interfaces import IMigrateRepository
 from miniopy_async.error import S3Error
 
 from .infra import MinioInfra
 
-from clandestino_interfaces import IMigrateRepository
-
 
 class MinIOMigrateRepository(IMigrateRepository, MinioInfra):
-
     @classmethod
     def get_control_bucket(cls):
         return "clandestino"

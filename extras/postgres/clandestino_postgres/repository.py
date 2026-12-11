@@ -1,10 +1,9 @@
-from .infra import PostgresInfra
-
 from clandestino_interfaces import IMigrateRepository
+
+from .infra import PostgresInfra
 
 
 class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
-
     @classmethod
     def get_control_table(cls):
         return "clandestino"
@@ -25,7 +24,7 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
     @classmethod
     async def control_table_exists(cls) -> bool:
         control_table = cls.get_control_table()
-        sql = f"""
+        sql = """
             SELECT EXISTS (
                 SELECT FROM pg_tables
                 WHERE tablename = %s
