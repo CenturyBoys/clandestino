@@ -73,3 +73,47 @@ def test_create_migrate_list_rollback(sqlite_project):
     result = runner.invoke(app, ["status"])
     assert result.exit_code == 0, result.stdout
     assert f"{migration_name} (pending)" in result.stdout
+
+
+_NOOP_MIGRATION = """
+from clandestino_interfaces import AbstractMigration
+
+
+class Migration(AbstractMigration):
+    async def up(self) -> None: ...
+    async def down(self) -> None: ...
+"""
+
+
+def _write_migration(tmp_path, stem: str) -> None:
+    migrations = tmp_path / "migrations"
+    migrations.mkdir(exist_ok=True)
+    (migrations / f"{stem}.py").write_text(_NOOP_MIGRATION)
+
+
+def test_step_migrate_and_rollback(sqlite_project):
+    tmp_path, db_path = sqlite_project
+    first = "migration_2026_01_01_00_00_01_first"
+    second = "migration_2026_01_01_00_00_02_second"
+    _write_migration(tmp_path, first)
+    _write_migration(tmp_path, second)
+
+    # migrate --step 1 -> only the first (sorted) migration applies
+    result = runner.invoke(app, ["migrate", "--step", "1"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == [first]
+
+    # migrate (rest) -> both applied, in order
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == [first, second]
+
+    # rollback --step 1 -> removes the most recently applied (second)
+    result = runner.invoke(app, ["rollback", "--step", "1", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == [first]
+
+    # rollback --step 5 -> removes the remaining
+    result = runner.invoke(app, ["rollback", "--step", "5", "--yes"])
+    assert result.exit_code == 0, result.stdout
+    assert _applied(db_path) == []

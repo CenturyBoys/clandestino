@@ -130,40 +130,62 @@ def _build_migration(name: str, repository: cdti.IMigrateRepository):
 # --------------------------------------------------------------------------- #
 # Runner (also the importable public API)
 # --------------------------------------------------------------------------- #
-async def migrate_database() -> None:
-    """Apply every pending migration in ``./migrations``."""
+def _legend(action: str) -> None:
     typer.echo(
-        f"Running migrations: {cdti.MigrationStatus.OK.value} success | "
+        f"{action}: {cdti.MigrationStatus.OK.value} success | "
         f"{cdti.MigrationStatus.ERROR.value} error | "
         f"{cdti.MigrationStatus.SKIPPED.value} skipped"
     )
     typer.echo("=" * 100)
+
+
+async def _applied_migrations(repository: cdti.IMigrateRepository) -> list[str]:
+    if not await repository.control_table_exists():
+        return []
+    return await repository.get_executed_migrations()
+
+
+async def migrate_database(step: int | None = None) -> None:
+    """Apply pending migrations in ``./migrations`` (optionally only ``step``)."""
+    _legend("Running migrations")
     path, names = _discover_migration_names()
     sys.path.append(path)
     repository = _load_migration_repository()
-    for name in names:
+    applied = set(await _applied_migrations(repository))
+    pending = [name for name in names if name not in applied]
+    if step is not None:
+        pending = pending[:step]
+    for name in pending:
         migration = _build_migration(name, repository)
         await migration.migrate()
 
 
-async def _rollback_last(assume_yes: bool) -> None:
+async def _rollback(step: int, assume_yes: bool) -> None:
     path, names = _discover_migration_names()
-    if not names:
-        typer.echo("No migrations found.")
-        return
-    name = names[-1]
-    if not assume_yes and not typer.confirm(f"Really roll back '{name}'?"):
-        raise typer.Abort()
-    typer.echo(
-        f"Rolling back: {cdti.MigrationStatus.OK.value} success | "
-        f"{cdti.MigrationStatus.ERROR.value} error | "
-        f"{cdti.MigrationStatus.SKIPPED.value} skipped"
-    )
-    typer.echo("=" * 100)
     sys.path.append(path)
     repository = _load_migration_repository()
-    migration = _build_migration(name, repository)
-    await migration.roll_back_migration()
+    applied = await _applied_migrations(repository)
+    if not applied:
+        typer.echo("No applied migrations to roll back.")
+        return
+    # Roll back the most-recently-applied migrations first, per the control table.
+    targets = list(reversed(applied))[:step]
+    if not assume_yes:
+        joined = ", ".join(targets)
+        if not typer.confirm(
+            f"Really roll back {len(targets)} migration(s): {joined}?"
+        ):
+            raise typer.Abort()
+    _legend("Rolling back")
+    on_disk = set(names)
+    for name in targets:
+        if name not in on_disk:
+            typer.echo(
+                f"{cdti.MigrationStatus.ERROR.value} {name} (file missing, skipped)"
+            )
+            continue
+        migration = _build_migration(name, repository)
+        await migration.roll_back_migration()
 
 
 async def _status() -> None:
@@ -196,9 +218,13 @@ def _create_migration(name: str, migration_type: str | None) -> None:
 # CLI commands
 # --------------------------------------------------------------------------- #
 @app.command()
-def migrate() -> None:
-    """Apply all pending migrations."""
-    asyncio.run(migrate_database())
+def migrate(
+    step: int = typer.Option(
+        None, "--step", "-n", help="Apply only the next N pending migrations."
+    ),
+) -> None:
+    """Apply pending migrations."""
+    asyncio.run(migrate_database(step))
 
 
 @app.command(name="list")
@@ -217,12 +243,15 @@ def status() -> None:
 
 @app.command()
 def rollback(
+    step: int = typer.Option(
+        1, "--step", "-n", help="Number of applied migrations to roll back."
+    ),
     yes: bool = typer.Option(
         False, "--yes", "-y", help="Skip the confirmation prompt (for CI)."
     ),
 ) -> None:
-    """Roll back the last migration."""
-    asyncio.run(_rollback_last(yes))
+    """Roll back the most recently applied migrations (per the control table)."""
+    asyncio.run(_rollback(step, yes))
 
 
 @app.command()
