@@ -29,7 +29,10 @@ class MongoMigrateRepository(IMigrateRepository, MongoInfra):
     @classmethod
     async def register_migration_execution(cls, migration_name: str) -> None:
         control_collection = cls.get_control_collection()
-        query = {"name": migration_name, "created_at": datetime.datetime.utcnow()}
+        query = {
+            "name": migration_name,
+            "created_at": datetime.datetime.now(datetime.timezone.utc),
+        }
         async with cls.get_database() as database:
             collection = database[control_collection]
             await collection.insert_one(query)

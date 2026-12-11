@@ -53,7 +53,7 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
                         "vector": [1],
                         "payload": {
                             "name": migration_name,
-                            "created_at": str(datetime.datetime.utcnow()),
+                            "created_at": str(datetime.datetime.now(datetime.timezone.utc)),
                         },
                     }
                 ],

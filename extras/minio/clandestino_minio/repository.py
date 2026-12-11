@@ -1,5 +1,7 @@
 import io
 
+from miniopy_async.error import S3Error
+
 from .infra import MinioInfra
 
 from clandestino_interfaces import IMigrateRepository
@@ -48,5 +50,7 @@ class MinIOMigrateRepository(IMigrateRepository, MinioInfra):
             try:
                 await client.stat_object(control_bucket, migration_name)
                 return True
-            except Exception:
-                return False
+            except S3Error as error:
+                if error.code in ("NoSuchKey", "NoSuchObject"):
+                    return False
+                raise

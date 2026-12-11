@@ -34,7 +34,7 @@ class QdrantInfra:
             async_client = cls.__get_client()
             yield async_client
         except Exception as e:
-            print(f"{cls.__class__}::get_client")
+            print(f"{cls.__name__}::get_client")
             raise e
         finally:
             if async_client:

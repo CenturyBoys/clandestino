@@ -36,7 +36,7 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
                 id=migration_name,
                 document={
                     "name": migration_name,
-                    "created_at": str(datetime.datetime.utcnow()),
+                    "created_at": str(datetime.datetime.now(datetime.timezone.utc)),
                 },
             )
 

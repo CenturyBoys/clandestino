@@ -1,7 +1,8 @@
 import os
 import sys
 import asyncio
-from datetime import datetime
+import importlib.util
+from datetime import datetime, timezone
 from decouple import AutoConfig
 from importlib import import_module
 from pkgutil import iter_modules
@@ -73,7 +74,11 @@ def _load_migration_repository() -> cdti.IMigrateRepository:
         f"{os.getcwd()}{os.sep}migrations{os.sep}repository.py"
     )
     if os.path.exists(self_implemented_repository):
-        my_repository = import_module(self_implemented_repository)
+        spec = importlib.util.spec_from_file_location(
+            "clandestino_user_repository", self_implemented_repository
+        )
+        my_repository = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(my_repository)
         return my_repository.MigrateRepository()
 
     elif config("CLANDESTINO_MIGRATION_REPO", default=False) == "POSTGRES":
@@ -150,7 +155,7 @@ async def rollback_migration():
 
 
 def _migration_name(migration_name: str) -> str:
-    datetime_reference = datetime.utcnow().strftime("%Y_%m_%d_%H_%M_%S")
+    datetime_reference = datetime.now(timezone.utc).strftime("%Y_%m_%d_%H_%M_%S")
     file_name = f"migration_{datetime_reference}_{migration_name}.py"
     return file_name
 
@@ -199,7 +204,7 @@ async def create_database_migrate(migration_name: str, migration_type: str = Non
             with open(_get_ref_migration(migration_type), "r") as migration_ref_file:
                 migration_file.write(migration_ref_file.read())
         print(cdti.MigrationStatus.OK.value)
-    except BaseException as e:
+    except Exception as e:
         print(cdti.MigrationStatus.ERROR.value)
         raise e
 

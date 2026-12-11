@@ -27,7 +27,7 @@ class SQLiteInfra:
             cursor = connection.cursor()
             yield cursor
         except Exception as e:
-            print(f"{cls.__class__}::get_cursor")
+            print(f"{cls.__name__}::get_cursor")
             raise e
         finally:
             if connection:
