@@ -14,7 +14,9 @@ class IMigrateRepository(ABC):
 
     @classmethod
     @abstractmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         pass
 
     @classmethod
@@ -32,6 +34,15 @@ class IMigrateRepository(ABC):
     async def get_executed_migrations(cls) -> list[str]:
         """Return the applied migration names, oldest first."""
         pass
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        """Return the stored checksum for a migration, or None if unknown.
+
+        Default implementation returns None (no checksum tracking); backends
+        that persist a checksum override this.
+        """
+        return None
 
     @classmethod
     async def acquire_migration_lock(cls) -> None:

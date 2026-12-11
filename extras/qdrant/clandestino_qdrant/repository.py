@@ -46,7 +46,9 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
         return str(uuid.UUID(hex=hex_dig))
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         control_collection = cls.get_control_collection()
         async with cls.get_client() as client:
             await client.upsert(
@@ -57,6 +59,7 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
                         vector=[1.0],
                         payload={
                             "name": migration_name,
+                            "checksum": checksum,
                             "created_at": str(datetime.datetime.now(datetime.UTC)),
                         },
                     )
@@ -106,3 +109,17 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
         documents = [point.payload for point in points if point.payload]
         documents.sort(key=lambda document: document.get("created_at", ""))
         return [document["name"] for document in documents]
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        control_collection = cls.get_control_collection()
+        async with cls.get_client() as client:
+            points = await client.retrieve(
+                collection_name=control_collection,
+                ids=[cls.hash_name(migration_name)],
+                with_payload=True,
+                with_vectors=False,
+            )
+        if not points or not points[0].payload:
+            return None
+        return points[0].payload.get("checksum")

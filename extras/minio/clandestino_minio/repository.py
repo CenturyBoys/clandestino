@@ -25,15 +25,32 @@ class MinIOMigrateRepository(IMigrateRepository, MinioInfra):
             return bool(exits)
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         control_bucket = cls.get_control_bucket()
+        body = (checksum or "").encode("utf-8")
         async with cls.get_client() as client:
             await client.put_object(
                 control_bucket,
                 migration_name,
-                io.BytesIO(b"1"),
-                1,
+                io.BytesIO(body),
+                len(body),
             )
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        control_bucket = cls.get_control_bucket()
+        async with cls.get_client() as client:
+            try:
+                response = await client.get_object(control_bucket, migration_name)
+                data = await response.read()
+            except S3Error as error:
+                if error.code in ("NoSuchKey", "NoSuchObject"):
+                    return None
+                raise
+        text = data.decode("utf-8")
+        return text or None
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None:

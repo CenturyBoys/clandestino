@@ -26,15 +26,26 @@ class MongoMigrateRepository(IMigrateRepository, MongoInfra):
             return control_collection in collections
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         control_collection = cls.get_control_collection()
         query = {
             "name": migration_name,
+            "checksum": checksum,
             "created_at": datetime.datetime.now(datetime.UTC),
         }
         async with cls.get_database() as database:
             collection = database[control_collection]
             await collection.insert_one(query)
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        control_collection = cls.get_control_collection()
+        async with cls.get_database() as database:
+            collection = database[control_collection]
+            result = await collection.find_one({"name": migration_name})
+        return result.get("checksum") if result else None
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None:

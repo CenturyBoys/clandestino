@@ -111,6 +111,27 @@ def _write_migration(tmp_path, stem: str) -> None:
     (migrations / f"{stem}.py").write_text(_NOOP_MIGRATION)
 
 
+def test_checksum_drift_detected_in_status(sqlite_project):
+    tmp_path, _db_path = sqlite_project
+    stem = "migration_2026_01_01_00_00_01_drift"
+    _write_migration(tmp_path, stem)
+
+    result = runner.invoke(app, ["migrate"])
+    assert result.exit_code == 0, result.stdout
+
+    # intact -> applied, no drift warning
+    result = runner.invoke(app, ["status"])
+    assert "CHANGED" not in result.stdout
+    assert f"{stem}" in result.stdout
+
+    # edit the already-applied migration file -> drift
+    mig = tmp_path / "migrations" / f"{stem}.py"
+    mig.write_text(mig.read_text() + "\n# edited after apply\n")
+    result = runner.invoke(app, ["status"])
+    assert result.exit_code == 0, result.stdout
+    assert "CHANGED" in result.stdout
+
+
 def test_step_migrate_and_rollback(sqlite_project):
     tmp_path, db_path = sqlite_project
     first = "migration_2026_01_01_00_00_01_first"

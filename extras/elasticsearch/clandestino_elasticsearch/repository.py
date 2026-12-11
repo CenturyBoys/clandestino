@@ -27,16 +27,31 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
             return bool(result)
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         async with cls.get_client() as es_client:
             await es_client.index(
                 index=cls.get_control_index(),
                 id=migration_name,
                 document={
                     "name": migration_name,
+                    "checksum": checksum,
                     "created_at": str(datetime.datetime.now(datetime.UTC)),
                 },
             )
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        async with cls.get_client() as es_client:
+            try:
+                result = await es_client.get(
+                    index=cls.get_control_index(),
+                    id=migration_name,
+                )
+            except NotFoundError:
+                return None
+        return result["_source"].get("checksum")
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None:

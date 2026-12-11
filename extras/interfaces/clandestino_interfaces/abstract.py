@@ -5,9 +5,15 @@ from .interface import IMigrateRepository
 
 
 class AbstractMigration(ABC):
-    def __init__(self, migration_name: str, migration_repository: IMigrateRepository):
+    def __init__(
+        self,
+        migration_name: str,
+        migration_repository: IMigrateRepository,
+        checksum: str | None = None,
+    ):
         self._name = migration_name
         self._repo = migration_repository
+        self._checksum = checksum
 
     @abstractmethod
     async def up(self) -> None:
@@ -35,7 +41,9 @@ class AbstractMigration(ABC):
         return not migration_already_executed
 
     async def __save_execution(self) -> None:
-        await self._repo.register_migration_execution(migration_name=self._name)
+        await self._repo.register_migration_execution(
+            migration_name=self._name, checksum=self._checksum
+        )
 
     async def __remove_execution(self) -> None:
         await self._repo.remove_migration_execution(migration_name=self._name)

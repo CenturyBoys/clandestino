@@ -15,6 +15,7 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             CREATE TABLE IF NOT EXISTS {control_table} (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 migration_name TEXT UNIQUE NOT NULL,
+                checksum TEXT,
                 created_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """
@@ -34,14 +35,28 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
         return bool(result)
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         control_table = cls.get_control_table()
         sql = f"""
-            INSERT INTO {control_table} (migration_name)
-            VALUES (?)
+            INSERT INTO {control_table} (migration_name, checksum)
+            VALUES (?, ?)
+        """
+        async with cls.get_cursor() as cursor:
+            cursor.execute(sql, [migration_name, checksum])
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        control_table = cls.get_control_table()
+        sql = f"""
+            SELECT checksum FROM {control_table}
+            WHERE migration_name = ?
         """
         async with cls.get_cursor() as cursor:
             cursor.execute(sql, [migration_name])
+            result = cursor.fetchone()
+        return result[0] if result else None
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None:

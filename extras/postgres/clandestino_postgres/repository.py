@@ -28,6 +28,7 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
             CREATE TABLE IF NOT EXISTS {control_table}(
                 id serial PRIMARY KEY,
                 migration_name VARCHAR ( 255 ) UNIQUE NOT NULL,
+                checksum VARCHAR ( 64 ),
                 created_on TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             );
         """
@@ -50,14 +51,28 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
         return bool(result and result[0])
 
     @classmethod
-    async def register_migration_execution(cls, migration_name: str) -> None:
+    async def register_migration_execution(
+        cls, migration_name: str, checksum: str | None = None
+    ) -> None:
         control_table = cls.get_control_table()
         sql = f"""
-            INSERT INTO {control_table}(migration_name)
-            VALUES (%s);
+            INSERT INTO {control_table}(migration_name, checksum)
+            VALUES (%s, %s);
+        """
+        async with cls.get_cursor() as cursor:
+            await cursor.execute(sql, [migration_name, checksum])
+
+    @classmethod
+    async def get_migration_checksum(cls, migration_name: str) -> str | None:
+        control_table = cls.get_control_table()
+        sql = f"""
+            SELECT checksum FROM {control_table}
+            WHERE migration_name = %s;
         """
         async with cls.get_cursor() as cursor:
             await cursor.execute(sql, [migration_name])
+            result = await cursor.fetchone()
+        return result[0] if result else None
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None:

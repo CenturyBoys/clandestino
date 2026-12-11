@@ -6,6 +6,7 @@ point group, so installing a new backend package is enough to make it available
 """
 
 import asyncio
+import hashlib
 import importlib.util
 import inspect
 import logging
@@ -135,9 +136,23 @@ def _migration_name(migration_name: str) -> str:
     return f"{MIGRATION_PREFIX}_{datetime_reference}_{migration_name}.py"
 
 
+def _file_checksum(path: str) -> str:
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def _migration_checksum(module) -> str | None:
+    file = getattr(module, "__file__", None)
+    return _file_checksum(file) if file else None
+
+
 def _build_migration(name: str, repository: cdti.IMigrateRepository):
     module = import_module(name)
-    return module.Migration(migration_name=name, migration_repository=repository)
+    return module.Migration(
+        migration_name=name,
+        migration_repository=repository,
+        checksum=_migration_checksum(module),
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -210,20 +225,35 @@ async def _rollback(step: int, assume_yes: bool) -> None:
         await repository.release_migration_lock()
 
 
+async def _is_drifted(name: str, repository: cdti.IMigrateRepository) -> bool:
+    """True if the migration file changed since it was applied (checksum differs)."""
+    stored = await repository.get_migration_checksum(name)
+    if stored is None:
+        return False  # no checksum recorded (older install) — can't tell
+    module = import_module(name)
+    return _migration_checksum(module) != stored
+
+
 async def _status() -> None:
-    _, names = _discover_migration_names()
+    path, names = _discover_migration_names()
+    sys.path.append(path)
     repository = _load_migration_repository()
     applied: set[str] = set()
     if await repository.control_table_exists():
         applied = set(await repository.get_executed_migrations())
     for name in names:
-        if name in applied:
+        if name not in applied:
             console.print(
-                f"[green]{cdti.MigrationStatus.OK.value} {name}[/] [dim](applied)[/]"
+                f"[yellow]{cdti.MigrationStatus.SKIPPED.value} {name}[/] [dim](pending)[/]"
+            )
+        elif await _is_drifted(name, repository):
+            console.print(
+                f"[red]{cdti.MigrationStatus.ERROR.value} {name}[/] "
+                f"[red bold](applied, CHANGED since)[/]"
             )
         else:
             console.print(
-                f"[yellow]{cdti.MigrationStatus.SKIPPED.value} {name}[/] [dim](pending)[/]"
+                f"[green]{cdti.MigrationStatus.OK.value} {name}[/] [dim](applied)[/]"
             )
     for name in sorted(applied - set(names)):
         console.print(
