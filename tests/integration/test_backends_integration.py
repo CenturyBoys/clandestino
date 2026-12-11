@@ -65,6 +65,13 @@ async def _eventually(check, tries: int = 20, delay: float = 0.5) -> bool:
     ["postgres", "mongo", "elasticsearch", "minio", "qdrant"],
 )
 async def test_control_store_lifecycle(backend):
+    if backend == "minio" and os.environ.get("MINIO_AVAILABLE", "").lower() not in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    ):
+        pytest.skip("MinIO service not available")
     repo = _load_repository(backend)
 
     # Clean slate for the probe record (control store may persist across runs).
