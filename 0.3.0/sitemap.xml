@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+    <url>
+         <loc>https://centuryboys.github.io/clandestino/0.3.0/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://centuryboys.github.io/clandestino/0.3.0/architecture/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://centuryboys.github.io/clandestino/0.3.0/backends/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://centuryboys.github.io/clandestino/0.3.0/cli/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://centuryboys.github.io/clandestino/0.3.0/security/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+    <url>
+         <loc>https://centuryboys.github.io/clandestino/0.3.0/self-implementation/</loc>
+         <lastmod>2026-12-11</lastmod>
+    </url>
+</urlset>
