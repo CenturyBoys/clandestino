@@ -667,11 +667,12 @@ wheels = [
 
 [[package]]
 name = "clandestino"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "." }
 dependencies = [
     { name = "clandestino-interfaces" },
     { name = "python-decouple" },
+    { name = "rich" },
     { name = "typer" },
 ]
 
@@ -719,6 +720,7 @@ requires-dist = [
     { name = "clandestino-qdrant", marker = "extra == 'qdrant'", editable = "extras/qdrant" },
     { name = "clandestino-sqlite", marker = "extra == 'sqlite'", editable = "extras/sqlite" },
     { name = "python-decouple", specifier = ">=3.8,<4" },
+    { name = "rich", specifier = ">=13" },
     { name = "typer", specifier = ">=0.12,<1" },
 ]
 provides-extras = ["postgres", "mongo", "elasticsearch", "sqlite", "minio", "qdrant"]
@@ -739,7 +741,7 @@ docs = [
 
 [[package]]
 name = "clandestino-elasticsearch"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/elasticsearch" }
 dependencies = [
     { name = "aiohttp" },
@@ -758,12 +760,12 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-interfaces"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/interfaces" }
 
 [[package]]
 name = "clandestino-minio"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/minio" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -780,7 +782,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-mongo"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/mongo" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -797,7 +799,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-postgres"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/postgres" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -814,7 +816,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-qdrant"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/qdrant" }
 dependencies = [
     { name = "clandestino-interfaces" },
@@ -831,7 +833,7 @@ requires-dist = [
 
 [[package]]
 name = "clandestino-sqlite"
-version = "0.2.0"
+version = "0.2.1"
 source = { editable = "extras/sqlite" }
 dependencies = [
     { name = "clandestino-interfaces" },

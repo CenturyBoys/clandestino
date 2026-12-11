@@ -13,13 +13,20 @@ import os
 import sys
 from datetime import UTC, datetime
 from importlib import import_module
-from importlib.metadata import EntryPoint, entry_points
+from importlib.metadata import (
+    EntryPoint,
+    PackageNotFoundError,
+    entry_points,
+    version,
+)
 from pathlib import Path
 from pkgutil import iter_modules
 
 import clandestino_interfaces as cdti
 import typer
 from decouple import AutoConfig
+from rich.console import Console
+from rich.table import Table
 
 logger = logging.getLogger("clandestino")
 
@@ -31,9 +38,15 @@ MIGRATION_PREFIX = "migration"
 
 app = typer.Typer(
     add_completion=False,
-    no_args_is_help=True,
     help="Clandestino — async database migration tool.",
 )
+console = Console()
+
+BANNER = r"""
+    _              _        _   _
+ __| |__ _ _ _  __| |___ __| |_(_)_ _  ___
+/ _| / _` | ' \/ _` / -_|_-<  _| | ' \/ _ \
+\__|_\__,_|_||_\__,_\___/__/\__|_|_||_\___/"""
 
 
 # --------------------------------------------------------------------------- #
@@ -131,12 +144,13 @@ def _build_migration(name: str, repository: cdti.IMigrateRepository):
 # Runner (also the importable public API)
 # --------------------------------------------------------------------------- #
 def _legend(action: str) -> None:
-    typer.echo(
-        f"{action}: {cdti.MigrationStatus.OK.value} success | "
-        f"{cdti.MigrationStatus.ERROR.value} error | "
-        f"{cdti.MigrationStatus.SKIPPED.value} skipped"
+    console.print(
+        f"[bold]{action}:[/] "
+        f"[green]{cdti.MigrationStatus.OK.value} success[/] | "
+        f"[red]{cdti.MigrationStatus.ERROR.value} error[/] | "
+        f"[yellow]{cdti.MigrationStatus.SKIPPED.value} skipped[/]"
     )
-    typer.echo("=" * 100)
+    console.rule(style="dim")
 
 
 async def _applied_migrations(repository: cdti.IMigrateRepository) -> list[str]:
@@ -204,11 +218,17 @@ async def _status() -> None:
         applied = set(await repository.get_executed_migrations())
     for name in names:
         if name in applied:
-            typer.echo(f"{cdti.MigrationStatus.OK.value} {name} (applied)")
+            console.print(
+                f"[green]{cdti.MigrationStatus.OK.value} {name}[/] [dim](applied)[/]"
+            )
         else:
-            typer.echo(f"{cdti.MigrationStatus.SKIPPED.value} {name} (pending)")
+            console.print(
+                f"[yellow]{cdti.MigrationStatus.SKIPPED.value} {name}[/] [dim](pending)[/]"
+            )
     for name in sorted(applied - set(names)):
-        typer.echo(f"{cdti.MigrationStatus.ERROR.value} {name} (applied, file missing)")
+        console.print(
+            f"[red]{cdti.MigrationStatus.ERROR.value} {name} (applied, file missing)[/]"
+        )
 
 
 def _create_migration(name: str, migration_type: str | None) -> None:
@@ -223,8 +243,66 @@ def _create_migration(name: str, migration_type: str | None) -> None:
 
 
 # --------------------------------------------------------------------------- #
+# Home screen (shown when `cdt` runs with no command)
+# --------------------------------------------------------------------------- #
+def _current_version() -> str:
+    try:
+        return version("clandestino")
+    except PackageNotFoundError:
+        return "dev"
+
+
+def _home() -> None:
+    """Welcome screen. Reads env + disk only — never connects to a database."""
+    console.print(f"[magenta]{BANNER}[/magenta]")
+    console.print(
+        f"  [bold]clandestino[/] [dim]· v{_current_version()} · "
+        f"async database migrations[/]\n"
+    )
+
+    backend = _configured_backend()
+    installed = discover_backends()
+    if backend is None:
+        backend_line = "[yellow]not set[/] [dim](CLANDESTINO_MIGRATION_REPO)[/]"
+    elif backend in installed:
+        backend_line = f"[green]{backend.upper()} ✓ installed[/]"
+    else:
+        backend_line = f"[red]{backend.upper()} ✗ not installed[/]"
+
+    path = _migrations_path()
+    if os.path.isdir(path):
+        count = len(_discover_migration_names()[1])
+        mig_line = f"./migrations  [cyan]({count} file{'s' if count != 1 else ''})[/]"
+    else:
+        mig_line = "[dim]./migrations (not created yet)[/]"
+
+    console.print(f"  [bold]Backend   [/] {backend_line}")
+    console.print(f"  [bold]Migrations[/] {mig_line}")
+    console.print(
+        f"  [bold]Installed [/] {', '.join(sorted(installed)) or '[dim]none[/]'}\n"
+    )
+
+    table = Table(show_header=False, box=None, padding=(0, 3, 0, 2))
+    table.add_row("[cyan]migrate[/]", "apply pending migrations")
+    table.add_row("[cyan]status[/]", "applied vs pending")
+    table.add_row("[cyan]rollback[/]", "undo the last applied migration")
+    table.add_row("[cyan]create[/]", "scaffold a new migration")
+    table.add_row("[cyan]list[/]", "list migration files")
+    table.add_row("[cyan]backends[/]", "list installed backends")
+    console.print(table)
+    console.print("\n  [dim]Run 'cdt COMMAND --help' for details.[/]")
+
+
+# --------------------------------------------------------------------------- #
 # CLI commands
 # --------------------------------------------------------------------------- #
+@app.callback(invoke_without_command=True)
+def _default(ctx: typer.Context) -> None:
+    """Clandestino — async database migration tool."""
+    if ctx.invoked_subcommand is None:
+        _home()
+
+
 @app.command()
 def migrate(
     step: int = typer.Option(

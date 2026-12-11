@@ -7,6 +7,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 All eight packages (the core, `clandestino-interfaces`, and the six backends)
 are released in lockstep under a single version.
 
+## [0.2.1] - 2026-12-11
+
+### Added
+- A welcome/home screen when `cdt` runs with no command: ASCII banner, the
+  configured backend, migration-file count, and installed backends. It reads
+  only the environment and filesystem — it never connects to a database.
+- Colored, rich terminal output for `migrate`, `status`, and `rollback`.
+- MkDocs **Architecture** page with Mermaid diagrams (migrate flow and backend
+  discovery); Mermaid rendering enabled site-wide.
+
+### Changed
+- `rich` is now a direct dependency of the core package.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added

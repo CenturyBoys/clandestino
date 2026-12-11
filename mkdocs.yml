@@ -26,6 +26,7 @@ theme:
 nav:
   - Home: index.md
   - CLI: cli.md
+  - Architecture: architecture.md
   - Backends: backends.md
   - Self-implementation: self-implementation.md
   - Security: security.md
@@ -36,7 +37,11 @@ markdown_extensions:
   - toc:
       permalink: true
   - pymdownx.highlight
-  - pymdownx.superfences
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
 
 extra:
   version:

@@ -32,3 +32,10 @@ migration's file is missing it is reported and skipped.
 
 On backends that support it (Postgres), the run takes a cross-process lock so
 two deploys migrating at once serialize instead of racing.
+
+## Home screen
+
+Running `cdt` with no command shows a welcome screen: the configured backend
+(from the environment), how many migration files are on disk, and the installed
+backends. It reads only the environment and the filesystem — it never opens a
+database connection, so it is safe to run anywhere.

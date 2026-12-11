@@ -34,6 +34,18 @@ def test_backends_command_lists_sqlite():
     assert "sqlite" in result.stdout
 
 
+def test_home_screen_runs_without_backend(tmp_path, monkeypatch):
+    # No command, no backend configured: the home screen must still exit 0
+    # and must not require a database connection.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CLANDESTINO_MIGRATION_REPO", raising=False)
+    result = runner.invoke(app, [])
+    assert result.exit_code == 0, result.stdout
+    assert "clandestino" in result.stdout
+    assert "not set" in result.stdout
+    assert "migrate" in result.stdout
+
+
 def test_create_migrate_list_rollback(sqlite_project):
     tmp_path, db_path = sqlite_project
 
