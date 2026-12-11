@@ -7,6 +7,36 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 All eight packages (the core, `clandestino-interfaces`, and the six backends)
 are released in lockstep under a single version.
 
+## [0.3.0] - 2026-12-11
+
+### Added
+- **Transactional migrations**: each migration's `up()` and its control-table
+  write run inside a transaction where the backend supports it (SQLite and
+  Postgres). A failure rolls back atomically — no partial state. Non-SQL
+  backends keep the previous best-effort `down()` on failure.
+- **Per-migration checksums**: the sha256 of each migration file is recorded on
+  apply, and `cdt status` flags an applied migration as "CHANGED since" when its
+  file no longer matches (Flyway-style drift detection).
+- **Batch grouping**: every migration applied in one `cdt migrate` run shares a
+  batch number; `cdt rollback --batch` undoes the whole last batch
+  (Laravel-style), alongside the existing `--step N`.
+- Python 3.14 added to the CI test matrix.
+
+### Changed
+- `IMigrateRepository` gains `get_migration_checksum`, `get_current_batch`,
+  `get_last_batch_migrations`, and the transaction hooks
+  (`supports_transactions`, `begin_transaction`, `commit_transaction`,
+  `rollback_transaction`) — all as concrete defaults, so custom repositories
+  keep working. `register_migration_execution` takes optional `checksum` and
+  `batch` arguments.
+- The control store schema gains `checksum` and `batch` fields. Fresh installs
+  get them automatically; upgrading an existing 0.2.x control table requires
+  adding the two columns (or re-initialising it).
+
+### Note
+- Only the SQLite backend is exercised end-to-end in CI; the other five
+  backends implement the same contract and are reviewed, not live-tested.
+
 ## [0.2.1] - 2026-12-11
 
 ### Added

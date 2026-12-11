@@ -29,8 +29,12 @@ migration. The presence of a record means "already applied".
 | Capability | Postgres | SQLite | Mongo | Elasticsearch | MinIO | Qdrant |
 |---|---|---|---|---|---|---|
 | Applied-order tracking | ✅ | ✅ | ✅ | ✅ | ✅ (by mtime) | ✅ |
+| Checksums & drift | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Batch grouping | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Transactional migrations | ✅ | ✅ | — | — | — | — |
 | Cross-process lock | ✅ advisory | — | — | — | — | — |
 
 !!! note
-    Transactional DDL and per-migration checksums are planned for a future
-    release (0.3.0).
+    Only SQLite is exercised end-to-end in CI; the other backends implement the
+    same contract and are reviewed, not live-tested. Transactional migrations
+    require a backend with real transactions (SQLite, Postgres).

@@ -1,6 +1,6 @@
 [project]
 name = "clandestino-postgres"
-version = "0.2.1"
+version = "0.3.0"
 description = "Clandestino PostgreSQL backend"
 authors = [{ name = "Marco Sievers de Almeida Ximit Gaia", email = "im.ximit@gmail.com" }]
 license = "Apache-2.0"
