@@ -132,6 +132,73 @@ def test_checksum_drift_detected_in_status(sqlite_project):
     assert "CHANGED" in result.stdout
 
 
+_SEED = """
+import sqlite3
+from decouple import AutoConfig
+
+config = AutoConfig(search_path=".")
+
+
+class Seed:
+    async def run(self) -> None:
+        con = sqlite3.connect(config("CLANDESTINO_SQLITE_DB_PATH"))
+        con.execute("CREATE TABLE IF NOT EXISTS counter (n INTEGER)")
+        con.execute("INSERT INTO counter (n) VALUES (1)")
+        con.commit()
+        con.close()
+"""
+
+
+def _write_seed(tmp_path, stem: str) -> None:
+    seeds = tmp_path / "seeds"
+    seeds.mkdir(exist_ok=True)
+    (seeds / f"{stem}.py").write_text(_SEED)
+
+
+def _counter_rows(db_path) -> int:
+    con = sqlite3.connect(db_path)
+    try:
+        try:
+            return con.execute("SELECT COUNT(*) FROM counter").fetchone()[0]
+        except sqlite3.OperationalError:
+            return 0
+    finally:
+        con.close()
+
+
+def test_seed_requires_env_gate(sqlite_project):
+    tmp_path, db_path = sqlite_project
+    _write_seed(tmp_path, "seed_2026_01_01_00_00_01_data")
+    # Without the gate, seeding must refuse and not touch the database.
+    result = runner.invoke(app, ["seed"])
+    assert result.exit_code != 0
+    assert _counter_rows(db_path) == 0
+
+
+def test_seed_runs_and_once_flag(sqlite_project, monkeypatch):
+    tmp_path, db_path = sqlite_project
+    monkeypatch.setenv("CLANDESTINO_ALLOW_SEED", "1")
+    _write_seed(tmp_path, "seed_2026_01_01_00_00_01_data")
+
+    # Default (idempotent, not tracked): runs every time.
+    assert runner.invoke(app, ["seed"]).exit_code == 0
+    assert runner.invoke(app, ["seed"]).exit_code == 0
+    assert _counter_rows(db_path) == 2
+
+    # --once: tracked, runs only the first time.
+    assert runner.invoke(app, ["seed", "--once"]).exit_code == 0
+    assert runner.invoke(app, ["seed", "--once"]).exit_code == 0
+    assert _counter_rows(db_path) == 3  # only one more insert from the first --once
+
+
+def test_create_seed_scaffolds_into_seeds_dir(sqlite_project):
+    tmp_path, _db_path = sqlite_project
+    result = runner.invoke(app, ["create", "initial_data", "--seed"])
+    assert result.exit_code == 0, result.stdout
+    created = list((tmp_path / "seeds").glob("seed_*_initial_data.py"))
+    assert len(created) == 1
+
+
 _FAILING_MIGRATION = """
 from clandestino_interfaces import AbstractMigration
 from clandestino_sqlite.infra import SQLiteInfra
