@@ -41,12 +41,13 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
             SELECT EXISTS (
                 SELECT FROM pg_tables
                 WHERE tablename = %s
+                AND schemaname = ANY(current_schemas(false))
             );
         """
         async with cls.get_cursor() as cursor:
             await cursor.execute(sql, [control_table])
             result = await cursor.fetchone()
-        return bool(result[0])
+        return bool(result and result[0])
 
     @classmethod
     async def register_migration_execution(cls, migration_name: str) -> None:
@@ -79,7 +80,7 @@ class PostgresMigrateRepository(IMigrateRepository, PostgresInfra):
         async with cls.get_cursor() as cursor:
             await cursor.execute(sql, [migration_name])
             result = await cursor.fetchone()
-        return bool(result[0])
+        return bool(result and result[0])
 
     @classmethod
     async def get_executed_migrations(cls) -> list[str]:

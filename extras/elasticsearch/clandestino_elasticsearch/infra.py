@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from decouple import AutoConfig
@@ -8,7 +9,7 @@ config = AutoConfig(search_path=os.getcwd())
 
 
 class ElasticsearchInfra:
-    __client = None
+    __client: AsyncElasticsearch | None = None
 
     @classmethod
     def __get_client(cls) -> AsyncElasticsearch:
@@ -25,7 +26,7 @@ class ElasticsearchInfra:
 
     @classmethod
     @asynccontextmanager
-    async def get_client(cls) -> AsyncElasticsearch:
+    async def get_client(cls) -> AsyncIterator[AsyncElasticsearch]:
         async_client = None
         try:
             async_client = cls.__get_client()

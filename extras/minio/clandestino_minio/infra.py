@@ -1,9 +1,10 @@
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from decouple import AutoConfig
-from miniopy_async import Minio
+from miniopy_async import Minio  # type: ignore[attr-defined]
 
 config = AutoConfig(search_path=os.getcwd())
 
@@ -36,7 +37,7 @@ class MinioInfra:
 
     @classmethod
     @asynccontextmanager
-    async def get_client(cls) -> Minio:
+    async def get_client(cls) -> AsyncIterator[Minio]:
         async_client = None
         try:
             async_client = cls.__get_client()

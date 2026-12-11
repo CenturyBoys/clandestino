@@ -1,5 +1,6 @@
 import os
 import sqlite3
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from sqlite3 import Connection, Cursor
 
@@ -17,7 +18,7 @@ class SQLiteInfra:
 
     @classmethod
     @asynccontextmanager
-    async def get_cursor(cls) -> Cursor:
+    async def get_cursor(cls) -> AsyncIterator[Cursor]:
         connection = None
         cursor = None
         try:

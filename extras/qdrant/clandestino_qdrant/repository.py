@@ -3,9 +3,14 @@ import hashlib
 import uuid
 
 from clandestino_interfaces import IMigrateRepository
-from qdrant_client import AsyncQdrantClient
 from qdrant_client.http.models import MatchValue
-from qdrant_client.models import Distance, FieldCondition, Filter, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    PointStruct,
+    VectorParams,
+)
 
 from .infra import QdrantInfra
 
@@ -47,14 +52,14 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
             await client.upsert(
                 collection_name=control_collection,
                 points=[
-                    {
-                        "id": cls.hash_name(migration_name),
-                        "vector": [1],
-                        "payload": {
+                    PointStruct(
+                        id=cls.hash_name(migration_name),
+                        vector=[1.0],
+                        payload={
                             "name": migration_name,
                             "created_at": str(datetime.datetime.now(datetime.UTC)),
                         },
-                    }
+                    )
                 ],
             )
 
@@ -71,8 +76,7 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
     async def migration_already_executed(cls, migration_name: str) -> bool:
         control_collection = cls.get_control_collection()
         async with cls.get_client() as client:
-            client: AsyncQdrantClient = client
-            result = await client.search(
+            result = await client.search(  # type: ignore[attr-defined]
                 collection_name=control_collection,
                 query_filter=Filter(
                     must=[

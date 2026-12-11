@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from decouple import AutoConfig
@@ -27,7 +28,7 @@ class QdrantInfra:
 
     @classmethod
     @asynccontextmanager
-    async def get_client(cls) -> AsyncQdrantClient:
+    async def get_client(cls) -> AsyncIterator[AsyncQdrantClient]:
         async_client = None
         try:
             async_client = cls.__get_client()
