@@ -109,11 +109,11 @@ def _template_path(migration_type: str | None) -> str:
 
 def _discover_migration_names() -> tuple[str, list[str]]:
     path = _migrations_path()
-    names = [
+    names = sorted(
         name
         for _, name, is_package in iter_modules([path])
         if not is_package and name.startswith(MIGRATION_PREFIX)
-    ]
+    )
     return path, names
 
 
@@ -166,6 +166,21 @@ async def _rollback_last(assume_yes: bool) -> None:
     await migration.roll_back_migration()
 
 
+async def _status() -> None:
+    _, names = _discover_migration_names()
+    repository = _load_migration_repository()
+    applied: set[str] = set()
+    if await repository.control_table_exists():
+        applied = set(await repository.get_executed_migrations())
+    for name in names:
+        if name in applied:
+            typer.echo(f"{cdti.MigrationStatus.OK.value} {name} (applied)")
+        else:
+            typer.echo(f"{cdti.MigrationStatus.SKIPPED.value} {name} (pending)")
+    for name in sorted(applied - set(names)):
+        typer.echo(f"{cdti.MigrationStatus.ERROR.value} {name} (applied, file missing)")
+
+
 def _create_migration(name: str, migration_type: str | None) -> None:
     path = _migrations_path()
     os.makedirs(path, exist_ok=True)
@@ -192,6 +207,12 @@ def list_migrations() -> None:
     _, names = _discover_migration_names()
     for name in names:
         typer.echo(name)
+
+
+@app.command()
+def status() -> None:
+    """Show applied vs pending migrations (disk cross-checked with the DB)."""
+    asyncio.run(_status())
 
 
 @app.command()

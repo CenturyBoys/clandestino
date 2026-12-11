@@ -30,6 +30,10 @@ class MigrateRepository(IMigrateRepository):
 
     @classmethod
     async def remove_migration_execution(cls, migration_name: str) -> None: ...
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        return []
 """
     )
 

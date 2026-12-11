@@ -65,3 +65,15 @@ class SQLiteMigrateRepository(IMigrateRepository, SQLiteInfra):
             cursor.execute(sql, [migration_name])
             result = cursor.fetchone()
         return bool(result[0])
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_table = cls.get_control_table()
+        sql = f"""
+            SELECT migration_name FROM {control_table}
+            ORDER BY id ASC
+        """
+        async with cls.get_cursor() as cursor:
+            cursor.execute(sql)
+            rows = cursor.fetchall()
+        return [row[0] for row in rows]

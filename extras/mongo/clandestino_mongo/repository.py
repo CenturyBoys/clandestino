@@ -52,3 +52,13 @@ class MongoMigrateRepository(IMigrateRepository, MongoInfra):
             collection = database[control_collection]
             result = await collection.find_one(query)
             return bool(result)
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_collection = cls.get_control_collection()
+        async with cls.get_database() as database:
+            collection = database[control_collection]
+            cursor = collection.find({"name": {"$ne": "clandestino init"}}).sort(
+                "created_at", 1
+            )
+            return [document["name"] async for document in cursor]

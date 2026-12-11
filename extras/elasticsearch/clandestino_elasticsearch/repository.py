@@ -57,3 +57,17 @@ class ElasticsearchMigrateRepository(IMigrateRepository, ElasticsearchInfra):
                 return bool(result)
             except NotFoundError:
                 return False
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        async with cls.get_client() as es_client:
+            response = await es_client.search(
+                index=cls.get_control_index(),
+                size=10000,
+                query={"match_all": {}},
+            )
+        documents = [
+            hit["_source"] for hit in response["hits"]["hits"] if hit["_id"] != "init"
+        ]
+        documents.sort(key=lambda document: document.get("created_at", ""))
+        return [document["name"] for document in documents]

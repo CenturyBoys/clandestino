@@ -88,3 +88,17 @@ class QdrantMigrateRepository(IMigrateRepository, QdrantInfra):
                 limit=1,
             )
             return bool(result)
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_collection = cls.get_control_collection()
+        async with cls.get_client() as client:
+            points, _ = await client.scroll(
+                collection_name=control_collection,
+                limit=10000,
+                with_payload=True,
+                with_vectors=False,
+            )
+        documents = [point.payload for point in points if point.payload]
+        documents.sort(key=lambda document: document.get("created_at", ""))
+        return [document["name"] for document in documents]

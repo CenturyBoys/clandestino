@@ -59,7 +59,17 @@ def test_create_migrate_list_rollback(sqlite_project):
     assert result.exit_code == 0
     assert _applied(db_path) == [migration_name]
 
+    # status -> shows applied
+    result = runner.invoke(app, ["status"])
+    assert result.exit_code == 0, result.stdout
+    assert f"{migration_name} (applied)" in result.stdout
+
     # rollback --yes -> row removed
     result = runner.invoke(app, ["rollback", "--yes"])
     assert result.exit_code == 0, result.stdout
     assert _applied(db_path) == []
+
+    # status -> now pending again
+    result = runner.invoke(app, ["status"])
+    assert result.exit_code == 0, result.stdout
+    assert f"{migration_name} (pending)" in result.stdout

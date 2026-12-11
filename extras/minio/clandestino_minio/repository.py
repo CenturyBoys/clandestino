@@ -52,3 +52,13 @@ class MinIOMigrateRepository(IMigrateRepository, MinioInfra):
                 if error.code in ("NoSuchKey", "NoSuchObject"):
                     return False
                 raise
+
+    @classmethod
+    async def get_executed_migrations(cls) -> list[str]:
+        control_bucket = cls.get_control_bucket()
+        async with cls.get_client() as client:
+            objects = [
+                obj async for obj in client.list_objects(control_bucket, recursive=True)
+            ]
+        objects.sort(key=lambda obj: obj.last_modified)
+        return [obj.object_name for obj in objects]
