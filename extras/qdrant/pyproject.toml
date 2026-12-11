@@ -1,19 +1,23 @@
-[tool.poetry]
-name = "clandestino_qdrant"
-version = "0.1.1"
-description = "Clandestino Qdrant implementation"
-authors = ["XimitGaia <im.ximit@gmail.com>"]
+[project]
+name = "clandestino-qdrant"
+version = "0.2.0"
+description = "Clandestino Qdrant backend"
+authors = [{ name = "Marco Sievers de Almeida Ximit Gaia", email = "im.ximit@gmail.com" }]
+license = "Apache-2.0"
 readme = "README.md"
-packages = [
-    {include = "clandestino_qdrant"},
+requires-python = ">=3.11,<4"
+dependencies = [
+    "python-decouple>=3.8,<4",
+    "qdrant-client>=1.10.1,<2",
+    "clandestino-interfaces",
 ]
 
-[tool.poetry.dependencies]
-python = "^3.11"
-python-decouple = "^3.8"
-qdrant-client = "^1.10.1"
-clandestino-interfaces = "^0.1.0"
-
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["clandestino_qdrant"]
+
+[tool.uv.sources]
+clandestino-interfaces = { workspace = true }

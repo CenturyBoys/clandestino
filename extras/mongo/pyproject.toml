@@ -1,19 +1,23 @@
-[tool.poetry]
-name = "clandestino_mongo"
-version = "0.1.1"
-description = "Clandestino Mongo implementation"
-authors = ["XimitGaia <im.ximit@gmail.com>"]
+[project]
+name = "clandestino-mongo"
+version = "0.2.0"
+description = "Clandestino MongoDB backend"
+authors = [{ name = "Marco Sievers de Almeida Ximit Gaia", email = "im.ximit@gmail.com" }]
+license = "Apache-2.0"
 readme = "README.md"
-packages = [
-    {include = "clandestino_mongo"},
+requires-python = ">=3.11,<4"
+dependencies = [
+    "python-decouple>=3.8,<4",
+    "motor>=3.3.2,<4",
+    "clandestino-interfaces",
 ]
 
-[tool.poetry.dependencies]
-python = "^3.11"
-python-decouple = "^3.8"
-motor = "^3.3.2"
-clandestino-interfaces = "^0.1.0"
-
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["clandestino_mongo"]
+
+[tool.uv.sources]
+clandestino-interfaces = { workspace = true }
